@@ -1,15 +1,14 @@
 /* ==========================================================================
-   js/story.js · Vincula escena + tipografía deslizante + foco oscuro + tarjeta final
+   js/story.js · Escena + tipografía deslizante + foco oscuro + tarjeta final
    --------------------------------------------------------------------------
-   - Usa gsap.registerPlugin(ScrollTrigger, MotionPathPlugin) y gsap.matchMedia()
-     con ramas limpias para escritorio, celular y prefers-reduced-motion.
-   - Cada bloque de texto (.step) y sus líneas entran y salen deslizándose con
-     suavidad fuera de la pantalla ANTES de que el vaso llegue a ese costado.
-   - En el Acto 4 (75.8–91.6 %) oscurece el estudio (--dark: 0 -> 1 -> 0) y
-     enciende el foco superior sobre el vaso mientras caen los toppings.
-   - En el cierre (89–100 %): PRIMERO el vaso terminado se desplaza a la
-     izquierda (89–93 %) y SOLO DESPUÉS aparece la tarjeta editorial de contacto
-     (.contact-card) a la derecha (93.2–97.6 %).
+   Optimizaciones de fluidez para 60/120 Hz y celulares de baja potencia:
+   - ScrollTrigger.config({ ignoreMobileResize: true }) evita bloqueos al
+     ocultarse/mostrarse la barra de direcciones en Android e iOS.
+   - Bucle único en gsap.ticker con amortiguación exponencial sin asignaciones
+     (cero creación de tweens por evento de scroll, 0 % CPU en reposo).
+   - Cero invalidaciones de estilo globales: se elimina --p sin uso y solo se
+     actualiza --dark o aria-hidden/clases cuando cambian realmente de estado.
+   - force3D: true en los bloques deslizantes para composición 100 % en GPU.
    ========================================================================== */
 (function () {
   'use strict';
@@ -28,22 +27,31 @@
   var sealSvg = document.querySelector('.studio-seal svg');
   var auraA = document.querySelector('.studio-aura-a');
   var auraB = document.querySelector('.studio-aura-b');
+  var studioSpotlight = document.getElementById('studioSpotlight');
+  var spotCanvasFront = document.getElementById('spotCanvasFront');
 
   var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
   var seg = function (p, a, b) { return clamp((p - a) / (b - a), 0, 1); };
   var easeInOut = function (t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; };
 
-  /* Ventanas de interacción de los 4 actos de preparación (0..1) */
   var STEP_WINDOWS = [
-    [0.000, 0.106],  // 0 · Todo empieza aquí (sale a la izq. antes de que el vaso cruce 8.5–16.5 %)
-    [0.122, 0.404],  // 1 · Fresas en cada capa (entra dcha., sale dcha. antes de que el vaso pase)
-    [0.415, 0.644],  // 2 · La crema baja despacio (entra izq., sale izq. antes de centrar el vaso)
-    [0.652, 0.885]   // 3 · El último toque bajo el foco (entra dcha., sale dcha. antes de mover el vaso a la izq.)
+    [0.000, 0.106],
+    [0.122, 0.404],
+    [0.415, 0.644],
+    [0.652, 0.885]
   ];
+  var ASIDE_WINDOWS = {
+    '2': [0.425, 0.578],
+    '3': [0.662, 0.882]
+  };
 
   var live = null;
   var lastP = 1;
   var isMotion = false;
+  var lastDark = -1;
+  var lastDarkCls = null;
+  var prevStepActive = [];
+  var prevAsideActive = [];
 
   function showStaticFallback() {
     live = null;
@@ -61,11 +69,33 @@
       throw new Error('Dependencias GSAP o escena no disponibles.');
     }
     window.gsap.registerPlugin(window.ScrollTrigger, window.MotionPathPlugin);
+    window.ScrollTrigger.config({ ignoreMobileResize: true });
+    window.gsap.ticker.lagSmoothing(500, 33);
     live = scene.mount(sceneEl);
   } catch (err) {
     console.error('[escena] Mostrando imagen estática de respaldo:', err);
     showStaticFallback();
     return;
+  }
+
+  function setDarkVisuals(dark, p) {
+    var darkChanged = Math.abs(dark - lastDark) > 0.0005;
+    if (darkChanged) {
+      lastDark = dark;
+      var dStr = dark <= 0.0005 ? '0' : (dark >= 0.9995 ? '1' : dark.toFixed(4));
+      if (studioSpotlight) studioSpotlight.style.opacity = dStr;
+      if (spotCanvasFront) spotCanvasFront.style.opacity = dStr;
+      if (copy) copy.style.setProperty('--dark', dStr);
+      root.style.setProperty('--dark', dStr);
+    }
+    var isDarkCls = dark > 0.25;
+    if (isDarkCls !== lastDarkCls) {
+      lastDarkCls = isDarkCls;
+      root.classList.toggle('is-dark-stage', isDarkCls);
+    }
+    if (window.FresasSpotlight && (dark > 0.002 || darkChanged)) {
+      window.FresasSpotlight.setState(dark, p);
+    }
   }
 
   function clearAnimatedStyles() {
@@ -81,45 +111,49 @@
       if (items.length) gsap.set(items, { clearProps: 'all' });
     });
     if (contactCard) gsap.set(contactCard, { clearProps: 'all' });
-    root.style.setProperty('--dark', '0');
-    root.classList.remove('is-dark-stage');
-    if (window.FresasSpotlight) window.FresasSpotlight.setState(0, 0);
+    lastDark = -1;
+    lastDarkCls = null;
+    prevStepActive = [];
+    prevAsideActive = [];
+    setDarkVisuals(0, 0);
   }
 
-  function syncBackdrop(p) {
+  function syncBackdrop(p, isDesktop) {
     if (marquee) marquee.style.transform = 'translate3d(' + ((0.5 - p) * 140).toFixed(1) + 'px, 0, 0)';
-    if (sealSvg) sealSvg.style.transform = 'rotate(' + (p * 180).toFixed(1) + 'deg)';
-    if (auraA) auraA.style.transform = 'translate3d(' + ((-p * 90).toFixed(1)) + 'px, ' + ((Math.sin(p * Math.PI) * 45).toFixed(1)) + 'px, 0)';
-    if (auraB) auraB.style.transform = 'translate3d(' + ((p * 85).toFixed(1)) + 'px, ' + ((-Math.sin(p * Math.PI) * 35).toFixed(1)) + 'px, 0)';
+    if (isDesktop && sealSvg) sealSvg.style.transform = 'rotate(' + (p * 180).toFixed(1) + 'deg)';
+    var sinP = Math.sin(p * Math.PI);
+    if (auraA) auraA.style.transform = 'translate3d(' + ((-p * 90).toFixed(1)) + 'px, ' + ((sinP * 45).toFixed(1)) + 'px, 0)';
+    if (auraB) auraB.style.transform = 'translate3d(' + ((p * 85).toFixed(1)) + 'px, ' + ((-sinP * 35).toFixed(1)) + 'px, 0)';
 
-    // Intensidad del modo foco negro (Acto 4): sube en 75.8–79 %, sostiene 79–88 %, vuelve a luz marfil en 88–91.6 %
-    var darkIn = easeInOut(seg(p, 0.758, 0.790));
-    var darkOut = 1 - easeInOut(seg(p, 0.880, 0.916));
-    var dark = darkIn * darkOut;
-    root.style.setProperty('--dark', dark.toFixed(4));
-    root.classList.toggle('is-dark-stage', dark > 0.25);
-    if (window.FresasSpotlight) window.FresasSpotlight.setState(dark, p);
+    var dark = 0;
+    if (p > 0.758 && p < 0.916) {
+      var darkIn = easeInOut(seg(p, 0.758, 0.790));
+      var darkOut = 1 - easeInOut(seg(p, 0.880, 0.916));
+      dark = darkIn * darkOut;
+    }
+    setDarkVisuals(dark, p);
   }
-
-  var ASIDE_WINDOWS = {
-    '2': [0.425, 0.578],
-    '3': [0.662, 0.882]
-  };
 
   function syncStepA11y(p) {
-    steps.forEach(function (s, i) {
+    for (var i = 0; i < steps.length; i++) {
       var w = STEP_WINDOWS[i];
       var active = !!w && p >= w[0] && p <= w[1];
-      s.classList.toggle('is-active', active);
-      if (active) s.removeAttribute('aria-hidden');
-      else s.setAttribute('aria-hidden', 'true');
-    });
-    asides.forEach(function (a) {
-      var w = ASIDE_WINDOWS[a.getAttribute('data-aside')];
-      var active = !!w && p >= w[0] && p <= w[1];
-      if (active) a.removeAttribute('aria-hidden');
-      else a.setAttribute('aria-hidden', 'true');
-    });
+      if (prevStepActive[i] !== active) {
+        prevStepActive[i] = active;
+        steps[i].classList.toggle('is-active', active);
+        if (active) steps[i].removeAttribute('aria-hidden');
+        else steps[i].setAttribute('aria-hidden', 'true');
+      }
+    }
+    for (var j = 0; j < asides.length; j++) {
+      var aw = ASIDE_WINDOWS[asides[j].getAttribute('data-aside')];
+      var aActive = !!aw && p >= aw[0] && p <= aw[1];
+      if (prevAsideActive[j] !== aActive) {
+        prevAsideActive[j] = aActive;
+        if (aActive) asides[j].removeAttribute('aria-hidden');
+        else asides[j].setAttribute('aria-hidden', 'true');
+      }
+    }
   }
 
   function resetCopyStatic() {
@@ -134,7 +168,6 @@
     if (auraB) auraB.style.transform = 'translate3d(0, 0, 0)';
   }
 
-  /* Timeline GSAP para las palabras y la tarjeta final de contacto */
   function buildCopyTimeline(mode) {
     var gsap = window.gsap;
     clearAnimatedStyles();
@@ -142,7 +175,7 @@
     var isDesktop = mode === 'desktop';
     var dx = Math.round(isDesktop ? Math.max(window.innerWidth * 0.58, 560) : Math.max(window.innerWidth * 1.08, 420));
 
-    var ctl = gsap.timeline({ paused: true, defaults: { ease: 'none' } });
+    var ctl = gsap.timeline({ paused: true, defaults: { ease: 'none', force3D: true } });
     ctl.to({}, { duration: 100 }, 0);
 
     function dirFor(step, phase) {
@@ -154,7 +187,7 @@
       var lines = Array.prototype.slice.call(step.children);
       var offX = dirFor(step, 'in') * dx;
       gsap.set(step, { autoAlpha: 0 });
-      gsap.set(lines, { x: offX, opacity: 0 });
+      gsap.set(lines, { x: offX, opacity: 0, force3D: true });
 
       var lineDur = Math.max(1.2, dur - stagger * Math.max(0, lines.length - 1));
       ctl.set(step, { autoAlpha: 1 }, startAt)
@@ -181,37 +214,29 @@
         .set(step, { autoAlpha: 0 }, startAt + dur + 0.05);
     }
 
-    // Paso 0 · «Todo empieza aquí / Fresas con crema»: sale a la izquierda ANTES de que el vaso cruce (8.5–16.5 %)
     if (steps[0]) {
       gsap.set(steps[0], { autoAlpha: 1 });
-      gsap.set(Array.prototype.slice.call(steps[0].children), { x: 0, opacity: 1 });
+      gsap.set(Array.prototype.slice.call(steps[0].children), { x: 0, opacity: 1, force3D: true });
       addSlideOut(steps[0], 2.2, 8.3, 0.55);
     }
-
-    // Paso 1 · «Fresas en cada capa»: entra dcha. (12.2–18.4 %), sale dcha. (33.0–40.3 %)
     if (steps[1]) {
       addSlideIn(steps[1], 12.2, 6.2, 0.45);
       addSlideOut(steps[1], 33.0, 7.3, 0.48);
     }
-
-    // Paso 2 · «La crema baja despacio»: entra izq. (41.5–47.7 %), sale izq. (57.5–64.3 %)
     if (steps[2]) {
       addSlideIn(steps[2], 41.5, 6.2, 0.45);
       addSlideOut(steps[2], 57.5, 6.8, 0.45);
     }
-
-    // Paso 3 · «En tu plaza y en la ciudad» bajo el foco: entra dcha. (65.2–70.8 %), sale dcha. (85.2–88.4 %)
     if (steps[3]) {
       addSlideIn(steps[3], 65.2, 5.6, 0.40);
       addSlideOut(steps[3], 85.2, 3.2, 0.28);
     }
 
-    // Notas editoriales complementarias en escritorio amplio (la tarjeta completa entra y sale suavemente desde su borde)
     if (isDesktop && asides.length) {
       var addCardSlide = function (card, inAt, inDur, outAt, outDur) {
         if (!card) return;
         var offX = (card.getAttribute('data-side') === 'left' ? -1 : 1) * Math.round(Math.max(window.innerWidth * 0.36, 360));
-        gsap.set(card, { x: offX, autoAlpha: 0 });
+        gsap.set(card, { x: offX, autoAlpha: 0, force3D: true });
         ctl.to(card, { x: 0, autoAlpha: 1, duration: inDur, ease: 'power2.out' }, inAt)
            .to(card, { x: offX, autoAlpha: 0, duration: outDur, ease: 'power2.inOut' }, outAt);
       };
@@ -219,19 +244,16 @@
       addCardSlide(document.querySelector('.aside-note[data-aside="3"]'), 66.2, 5.0, 84.8, 3.4);
     }
 
-    // Tarjeta editorial de contacto (.contact-card):
-    // PRIMERO el vaso se mueve por completo a la izquierda (89.0–93.0 %);
-    // SOLO DESPUÉS (93.2–97.6 %) aparece suavemente la tarjeta bonita con toda la información!
     if (contactCard) {
       if (isDesktop) {
-        gsap.set(contactCard, { x: 64, y: 18, scale: 0.96, autoAlpha: 0 });
+        gsap.set(contactCard, { x: 64, y: 18, scale: 0.96, autoAlpha: 0, force3D: true });
         ctl.to(contactCard, {
           x: 0, y: 0, scale: 1, autoAlpha: 1,
           duration: 4.4,
           ease: 'power2.out'
         }, 93.2);
       } else {
-        gsap.set(contactCard, { x: 0, y: 26, scale: 0.97, autoAlpha: 0 });
+        gsap.set(contactCard, { x: 0, y: 26, scale: 0.97, autoAlpha: 0, force3D: true });
         ctl.to(contactCard, {
           y: 0, scale: 1, autoAlpha: 1,
           duration: 5.0,
@@ -268,52 +290,73 @@
     return b.s90 + ((p - .9) / .1) * (b.s100 - b.s90);
   }
 
+  var activeBounds = null;
+
   function setupAnimatedMode(mode) {
     isMotion = true;
     root.classList.add('motion-ok');
 
+    var isDesktop = mode === 'desktop';
     var bounds = calcBounds();
+    activeBounds = bounds;
     var tl = live.buildTimeline(mode);
     var copyTl = buildCopyTimeline(mode);
     var lastW = window.innerWidth;
-    var scrubState = { p: narrativeProgress(window.scrollY || window.pageYOffset, bounds) };
-    var scrubTween = null;
+
+    var targetP = narrativeProgress(window.scrollY || window.pageYOffset, bounds);
+    var currentP = targetP;
+    var tickerOn = false;
 
     function applyProgress(p, snap) {
       p = clamp(p, 0, 1);
       lastP = p;
-      root.style.setProperty('--p', p.toFixed(4));
       if (tl) tl.progress(p);
       if (snap && live) live.renderFluids(p, true);
       if (copyTl) copyTl.progress(p);
-      syncBackdrop(p);
+      syncBackdrop(p, isDesktop);
       syncStepA11y(p);
+    }
+
+    function stopTicker() {
+      if (tickerOn) {
+        tickerOn = false;
+        window.gsap.ticker.remove(tickSmooth);
+      }
+    }
+
+    function tickSmooth(time, deltaTime) {
+      var diff = targetP - currentP;
+      if (Math.abs(diff) < 0.00018) {
+        currentP = targetP;
+        applyProgress(currentP, false);
+        stopTicker();
+        return;
+      }
+      var dt = Math.min((deltaTime || 16.67) * 0.001, 0.05);
+      // Amortiguación exponencial independiente de Hz (60/90/120 Hz, 0 asignaciones por frame)
+      var alpha = 1 - Math.exp(-16.5 * dt);
+      currentP += diff * alpha;
+      applyProgress(currentP, false);
     }
 
     function syncFromScroll(instant) {
       var sy = window.scrollY || window.pageYOffset;
-      var target = narrativeProgress(sy, bounds);
+      targetP = narrativeProgress(sy, bounds);
       if (instant) {
-        if (scrubTween) { scrubTween.kill(); scrubTween = null; }
-        scrubState.p = target;
-        applyProgress(target, true);
-      } else {
-        scrubTween = window.gsap.to(scrubState, {
-          p: target,
-          duration: 0.18,
-          ease: 'power2.out',
-          overwrite: true,
-          onUpdate: function () { applyProgress(scrubState.p, false); },
-          onComplete: function () { scrubState.p = target; applyProgress(target, false); }
-        });
+        stopTicker();
+        currentP = targetP;
+        applyProgress(targetP, true);
+      } else if (!tickerOn) {
+        tickerOn = true;
+        window.gsap.ticker.add(tickSmooth);
       }
     }
 
     var st = window.ScrollTrigger.create({
       id: 'fresas-story-' + mode,
       trigger: track,
-      start: function () { bounds = calcBounds(); return bounds.s0; },
-      end: function () { bounds = calcBounds(); return bounds.s100; },
+      start: function () { bounds = calcBounds(); activeBounds = bounds; return bounds.s0; },
+      end: function () { bounds = calcBounds(); activeBounds = bounds; return bounds.s100; },
       scrub: true,
       invalidateOnRefresh: true,
       onRefresh: function () {
@@ -327,6 +370,7 @@
         if (window.FresasSpotlight) window.FresasSpotlight.resize();
         if (window.FresasCreamFluid) window.FresasCreamFluid.resize();
         bounds = calcBounds();
+        activeBounds = bounds;
         syncFromScroll(true);
       },
       onUpdate: function () { syncFromScroll(false); }
@@ -335,7 +379,15 @@
     function onLayoutReady() {
       window.ScrollTrigger.refresh();
       bounds = calcBounds();
+      activeBounds = bounds;
       syncFromScroll(true);
+      // Pre-calienta los shaders WebGL en reposo para cero bloqueos al bajar por la página
+      var warm = function () {
+        if (window.FresasCreamFluid && window.FresasCreamFluid.warmup) window.FresasCreamFluid.warmup();
+        if (window.FresasSpotlight && window.FresasSpotlight.ensure) window.FresasSpotlight.ensure();
+      };
+      if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 450 });
+      else setTimeout(warm, 120);
     }
 
     syncFromScroll(true);
@@ -346,7 +398,7 @@
     return function () {
       window.removeEventListener('load', onLayoutReady);
       window.removeEventListener('pageshow', onLayoutReady);
-      if (scrubTween) scrubTween.kill();
+      stopTicker();
       if (st) st.kill();
       if (tl) tl.kill();
       if (copyTl) copyTl.kill();
@@ -359,6 +411,7 @@
 
   mm.add('(prefers-reduced-motion: reduce)', function () {
     isMotion = false;
+    activeBounds = null;
     root.classList.remove('motion-ok');
     resetCopyStatic();
     var tl = live.buildTimeline('static');
@@ -396,7 +449,7 @@
 
   window.__story = {
     p: function () { return lastP; },
-    targetP: function () { return isMotion ? narrativeProgress(window.scrollY || window.pageYOffset, calcBounds()) : lastP; },
+    targetP: function () { return isMotion ? narrativeProgress(window.scrollY || window.pageYOffset, activeBounds || calcBounds()) : lastP; },
     metrics: function () { return isMotion ? calcBounds() : null; },
     scrollFor: function (p) { return isMotion ? scrollForProgress(p, calcBounds()) : 0; },
     motion: function () { return isMotion; }

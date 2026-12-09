@@ -164,7 +164,6 @@
       '<clipPath id="clipGlassIn"><path d="' + clipInD + '"/></clipPath>' +
       '<clipPath id="clipC1Level"><rect id="c1Rect" x="-120" y="' + FLOOR_Y + '" width="840" height="460"/></clipPath>' +
       '<clipPath id="clipC2Level"><rect id="c2Rect" x="-120" y="452" width="840" height="360"/></clipPath>' +
-      '<filter id="fShadowBlur" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="8"/></filter>' +
       '<linearGradient id="gCreamBody" x1="0" y1="0" x2="0" y2="1">' +
         '<stop offset="0" stop-color="#ffffff"/><stop offset=".4" stop-color="#fffbf2"/>' +
         '<stop offset=".8" stop-color="#f9efe0"/><stop offset="1" stop-color="#f1e1c8"/>' +
@@ -176,7 +175,11 @@
       '</linearGradient>' +
       '<radialGradient id="gPool"><stop offset="0" stop-color="#ffffff" stop-opacity=".82"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="gTableShadow"><stop offset="0" stop-color="#2f1a0f" stop-opacity=".44"/><stop offset=".52" stop-color="#3b2214" stop-opacity=".18"/><stop offset="1" stop-color="#3b2214" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="gCoreShadow"><stop offset="0" stop-color="#29150b" stop-opacity=".46"/><stop offset=".55" stop-color="#29150b" stop-opacity=".22"/><stop offset="1" stop-color="#29150b" stop-opacity="0"/></radialGradient>' +
       '<radialGradient id="gCaustic"><stop offset="0" stop-color="#c8162f" stop-opacity=".34"/><stop offset=".55" stop-color="#c8162f" stop-opacity=".10"/><stop offset="1" stop-color="#c8162f" stop-opacity="0"/></radialGradient>';
+
+    var useFilters = !global.FresasPerf || global.FresasPerf.useSvgFilters;
+    var backBerryAttr = useFilters ? ' style="filter:brightness(.82) contrast(1.06)"' : ' opacity=".92"';
 
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + VIEWBOX + '" role="img" aria-label="Vaso transparente de fresas con crema y galleta Oreo preparándose capa por capa" focusable="false">' +
       '<defs>' + defs + '</defs>' +
@@ -185,14 +188,14 @@
           '<ellipse cx="300" cy="738" rx="258" ry="42" fill="url(#gPool)"/>' +
           '<g id="shadowRig">' +
             '<ellipse cx="312" cy="736" rx="176" ry="26" fill="url(#gTableShadow)"/>' +
-            '<ellipse cx="304" cy="728" rx="116" ry="13" fill="#29150b" opacity=".44" filter="url(#fShadowBlur)"/>' +
+            '<ellipse cx="304" cy="728" rx="132" ry="20" fill="url(#gCoreShadow)"/>' +
             '<ellipse id="causticGlow" cx="328" cy="740" rx="126" ry="16" fill="url(#gCaustic)" opacity="0"/>' +
           '</g>' +
         '</g>' +
         '<g id="glassRig">' +
           '<image id="glassBack" href="assets/vaso-atras.webp" x="0" y="0" width="600" height="840"/>' +
           '<g id="ingredientsBack" clip-path="url(#clipGlassIn)">' +
-            '<g id="berriesBack1" style="filter:brightness(.82) contrast(1.06)">' + BERRIES_BACK1.map(pieceEl).join('') + '</g>' +
+            '<g id="berriesBack1"' + backBerryAttr + '>' + BERRIES_BACK1.map(pieceEl).join('') + '</g>' +
             // Respaldo SVG únicamente si WebGL no estuviera disponible
             '<g id="svgFallbackCream1" clip-path="url(#clipC1Level)" visibility="hidden">' +
               '<rect x="-120" y="400" width="840" height="320" fill="url(#gCreamBody)"/>' +
@@ -222,12 +225,18 @@
     var ribbon1Txt = (typeof cfgTexts.cintaCrema1 === 'string' && cfgTexts.cintaCrema1.trim()) ? cfgTexts.cintaCrema1.trim() : '100 % artesanal';
     var ribbon2Txt = (typeof cfgTexts.cintaCrema2 === 'string' && cfgTexts.cintaCrema2.trim()) ? cfgTexts.cintaCrema2.trim() : 'Plaza de Nariño';
 
+    var useFilters = !global.FresasPerf || global.FresasPerf.useSvgFilters;
+    var pieceFilterAttr = useFilters ? ' filter="url(#fPieceShadowF)"' : '';
+    var topFilterAttr = useFilters ? ' filter="url(#fTopShadowF)"' : '';
+
     var defs = '' +
       '<clipPath id="clipGlassInF"><path d="' + clipInD + '"/></clipPath>' +
       '<clipPath id="clipGlassStrictF"><path d="' + clipStrictD + '"/></clipPath>' +
       '<clipPath id="clipGlassBodyF"><path d="' + gleamClipD + '"/></clipPath>' +
-      '<filter id="fPieceShadowF" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="1.5" dy="4.5" stdDeviation="4" flood-color="#280b0e" flood-opacity=".34"/></filter>' +
-      '<filter id="fTopShadowF" x="-30%" y="-25%" width="160%" height="165%"><feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#422414" flood-opacity=".34"/></filter>' +
+      (useFilters
+        ? '<filter id="fPieceShadowF" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="1.5" dy="4.5" stdDeviation="4" flood-color="#280b0e" flood-opacity=".34"/></filter>' +
+          '<filter id="fTopShadowF" x="-30%" y="-25%" width="160%" height="165%"><feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#422414" flood-opacity=".34"/></filter>'
+        : '') +
       '<linearGradient id="gGleamF" x1="0" y1="0" x2="1" y2="0">' +
         '<stop offset="0" stop-color="#ffffff" stop-opacity="0"/>' +
         '<stop offset=".46" stop-color="#ffffff" stop-opacity=".24"/>' +
@@ -241,7 +250,7 @@
         '<g id="glassRigF">' +
           '<g id="ingredientsFront" clip-path="url(#clipGlassInF)">' +
             // Fresas + trozos de Oreo inferiores pegados al cristal delantero (la crema 3D llena todos los huecos detrás!)
-            '<g id="berriesFront1" filter="url(#fPieceShadowF)">' + BERRIES_FRONT1.map(pieceEl).join('') + '</g>' +
+            '<g id="berriesFront1"' + pieceFilterAttr + '>' + BERRIES_FRONT1.map(pieceEl).join('') + '</g>' +
 
             '<g clip-path="url(#clipGlassStrictF)">' +
               '<g id="creamRibbonTilt1">' +
@@ -252,7 +261,7 @@
             '</g>' +
 
             // Capa 2 de fresas + Oreo pegadas al cristal delantero (la crema 3D llena 100 % detrás sin huecos!)
-            '<g id="layer2Group" filter="url(#fPieceShadowF)">' + LAYER2_ITEMS.map(pieceEl).join('') + '</g>' +
+            '<g id="layer2Group"' + pieceFilterAttr + '>' + LAYER2_ITEMS.map(pieceEl).join('') + '</g>' +
 
             '<g clip-path="url(#clipGlassStrictF)">' +
               '<g id="creamRibbon2">' +
@@ -268,7 +277,7 @@
               OREO_CRUMBS.map(pieceEl).join('') +
             '</g>' +
 
-            '<g id="topToppings" filter="url(#fTopShadowF)">' +
+            '<g id="topToppings"' + topFilterAttr + '>' +
               TOP_BURST.map(pieceEl).join('') +
               pieceEl(TOP_BERRY) +
             '</g>' +
@@ -329,16 +338,35 @@
 
     var stageRigs = [el.stageRig, el.stageRigF].filter(Boolean);
     var glassRigs = [el.glassRig, el.glassRigF].filter(Boolean);
+    var lastRibbonRot = null;
+    var fallbackHidden = false;
+
+    function gsNum(node, prop, def) {
+      var g = node && node._gsap;
+      if (!g || g[prop] == null) return def;
+      var n = parseFloat(g[prop]);
+      return isNaN(n) ? def : n;
+    }
 
     function renderFluids(p, snap) {
       p = clamp(p, 0, 1);
 
-      var gsap = global.gsap;
-      var glassRot = gsap ? (Number(gsap.getProperty(el.glassRig, 'rotation')) || 0) : 0;
-      var stageX = gsap ? (Number(gsap.getProperty(el.stageRig, 'x')) || 0) : 0;
+      // Lectura directa en memoria desde _gsap (0 consultas al DOM, 0 forced layouts)
+      var glassRot = gsNum(el.glassRig, 'rotation', 0);
+      var glassX = gsNum(el.glassRig, 'x', 0);
+      var glassY = gsNum(el.glassRig, 'y', 0);
+      var glassScaleX = gsNum(el.glassRig, 'scaleX', 1);
+      var glassScaleY = gsNum(el.glassRig, 'scaleY', 1);
+      var stageX = gsNum(el.stageRig, 'x', 0);
+      var stageY = gsNum(el.stageRig, 'y', 0);
 
-      var liquidRot = f(clamp(-glassRot * 0.72, -24, 24));
-      if (el.creamRibbonTilt1) el.creamRibbonTilt1.setAttribute('transform', 'rotate(' + liquidRot + ' 300 492)');
+      if (el.creamRibbonTilt1) {
+        var liquidRot = f(clamp(-glassRot * 0.72, -24, 24));
+        if (liquidRot !== lastRibbonRot) {
+          lastRibbonRot = liquidRot;
+          el.creamRibbonTilt1.setAttribute('transform', 'rotate(' + liquidRot + ' 300 492)');
+        }
+      }
 
       var fill1 = easeInOut(seg(p, .428, .585));
       var fill2 = easeInOut(seg(p, .702, .752));
@@ -366,13 +394,21 @@
 
       var fluid3D = global.FresasCreamFluid ? global.FresasCreamFluid.get() : null;
       if (fluid3D && fluid3D.isWebGL) {
-        el.svgFallbackCream1.setAttribute('visibility', 'hidden');
-        el.svgFallbackCream2.setAttribute('visibility', 'hidden');
+        if (!fallbackHidden) {
+          el.svgFallbackCream1.setAttribute('visibility', 'hidden');
+          el.svgFallbackCream2.setAttribute('visibility', 'hidden');
+          fallbackHidden = true;
+        }
         fluid3D.render({
           svg: svg,
           glassRig: el.glassRig,
           glassRot: glassRot,
+          glassX: glassX,
+          glassY: glassY,
+          glassScaleX: glassScaleX,
+          glassScaleY: glassScaleY,
           stageX: stageX,
+          stageY: stageY,
           fill1: fill1,
           pour1: s1 ? 1 : 0,
           land1X: landX1,
@@ -391,6 +427,7 @@
           phase2: p * 38
         }, !!snap);
       } else {
+        fallbackHidden = false;
         if (fill1 > 0.02) {
           el.svgFallbackCream1.setAttribute('visibility', 'visible');
           el.c1Rect.setAttribute('y', f(lerp(FLOOR_Y, CREAM1_TOP, fill1)));
@@ -642,6 +679,21 @@
     }
 
     container.classList.add('is-live');
+
+    // Pre-decodifica todas las texturas WebP fuera del scroll para eliminar micro-pausas al aparecer cada capa
+    var predecode = function () {
+      var urls = ['assets/vaso-atras.webp', 'assets/vaso-frente.webp', 'assets/crema-tope.webp'];
+      Object.keys(IMG).forEach(function (k) { urls.push(IMG[k].src); });
+      urls.forEach(function (u) {
+        var im = new Image();
+        im.decoding = 'async';
+        im.src = u;
+        if (im.decode) im.decode().catch(function () {});
+      });
+    };
+    if (global.requestIdleCallback) global.requestIdleCallback(predecode, { timeout: 500 });
+    else setTimeout(predecode, 60);
+
     return {
       svg: svg,
       svgFront: svgFront,

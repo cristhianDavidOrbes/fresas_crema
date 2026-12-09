@@ -38,11 +38,12 @@ Para publicarla en internet, sube la carpeta completa (puedes omitir `assets/src
 | --- | --- | --- |
 | Nombre del negocio | `nombre` | Pendiente (vacío por defecto). Si queda vacío muestra «Fresas con crema». |
 | Activar / ocultar WhatsApp | `whatsapp.activo` | `true` muestra el botón «Pedir por WhatsApp»; `false` lo oculta. |
-| Número de WhatsApp | `whatsapp.numero` | Formato internacional solo dígitos, sin `+` ni espacios (ej. `"573001234567"`). |
+| Número de WhatsApp | `whatsapp.numero` | Formato internacional solo dígitos, sin `+` ni espacios (ej. `"573026649227"`). |
 | Mensaje prellenado | `whatsapp.mensaje` | Ya incluye «Hola, quiero pedir fresas con crema. ¿Dónde están vendiendo hoy?». |
+| Instagram | `instagram.activo`, `instagram.usuario`, `instagram.url` | Botón directo al perfil de Instagram en la tarjeta de contacto. |
 | Puntos de venta y horarios | `puntosDeVenta` | Lista editable para local fijo o puesto que cambia de sitio según el día. |
 | Precios | `precios` | Lista vacía por defecto (no muestra precios hasta que los agregues). |
-| Teléfono opcional | `telefono` | Vacío por defecto (se oculta hasta que lo completes). |
+| Teléfono opcional | `telefono` | Teléfono visible con enlace `tel:` (se oculta si queda vacío). |
 | Datos sobre la crema | `textos.cintaCrema1`, `textos.cintaCrema2` | Frases cortas (máx. ~16 caracteres) que pasan sobre las dos capas de crema (`"100 % artesanal"` y `"Plaza de Nariño"`). |
 
 ### Ejemplo de puntos de venta (local fijo o puesto itinerante)

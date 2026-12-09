@@ -19,12 +19,23 @@ window.BUSINESS_CONFIG = {
     activo: true,
 
     /* Número en formato internacional, solo dígitos, sin "+", espacios ni guiones.
-       Ejemplo Colombia: "573001234567" · Ejemplo México: "5215512345678".
-       PENDIENTE. Mientras esté vacío, WhatsApp abre el selector de contactos. */
-    numero: "",
+       Ejemplo Colombia: "573001234567" · Ejemplo México: "5215512345678". */
+    numero: "573026649227",
 
     /* Mensaje que llega prellenado en el chat. */
     mensaje: "Hola, quiero pedir fresas con crema. ¿Dónde están vendiendo hoy?"
+  },
+
+  /* Instagram ------------------------------------------------------------- */
+  instagram: {
+    /* true = se muestra el botón de Instagram en el bloque de contacto. */
+    activo: true,
+
+    /* Nombre visible o usuario de Instagram. */
+    usuario: "@fresasesurlxnzb",
+
+    /* Enlace completo al perfil de Instagram. */
+    url: "https://www.instagram.com/fresasesurlxnzb?bqrl=MXhhcDdrNjZ2c3Q1aQ=="
   },
 
   /* Puntos de venta ---------------------------------------------------------
@@ -56,8 +67,8 @@ window.BUSINESS_CONFIG = {
     // { producto: "", precio: "" }
   ],
 
-  /* Teléfono de contacto opcional (texto tal como quieres mostrarlo). PENDIENTE. */
-  telefono: "",
+  /* Teléfono de contacto opcional (texto tal como quieres mostrarlo). */
+  telefono: "+57 302 664 9227",
 
   /* Textos de respaldo y datos destacados en la crema (puedes cambiarlos) */
   textos: {

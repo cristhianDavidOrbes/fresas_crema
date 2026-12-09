@@ -7,6 +7,7 @@
 
   var cfg = window.BUSINESS_CONFIG || {};
   var wa = cfg.whatsapp || {};
+  var ig = cfg.instagram || {};
   var texts = cfg.textos || {};
   var DEFAULT_NAME = 'Fresas con crema';
 
@@ -31,6 +32,7 @@
   }
 
   var ICON_CHAT = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 3C6.9 3 3 6.6 3 11.2c0 2.2.9 4.1 2.4 5.5L4.6 21l4.4-1.7c1 .3 2 .4 3 .4 5.1 0 9-3.6 9-8.5S17.1 3 12 3zm-3.2 8.8a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm3.2 0a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4zm3.2 0a1.2 1.2 0 110-2.4 1.2 1.2 0 010 2.4z"/></svg>';
+  var ICON_IG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7.5 3h9A4.5 4.5 0 0121 7.5v9a4.5 4.5 0 01-4.5 4.5h-9A4.5 4.5 0 013 16.5v-9A4.5 4.5 0 017.5 3zm0 1.8A2.7 2.7 0 004.8 7.5v9a2.7 2.7 0 002.7 2.7h9a2.7 2.7 0 002.7-2.7v-9a2.7 2.7 0 00-2.7-2.7h-9zm4.5 2.7a4.5 4.5 0 110 9 4.5 4.5 0 010-9zm0 1.8a2.7 2.7 0 100 5.4 2.7 2.7 0 000-5.4zm4.85-2.6a1.05 1.05 0 110 2.1 1.05 1.05 0 010-2.1z"/></svg>';
 
   var name = txt(cfg.nombre) || DEFAULT_NAME;
   Array.prototype.forEach.call(document.querySelectorAll('[data-business-name]'), function (n) { n.textContent = name; });
@@ -52,13 +54,26 @@
   if (!body) return;
   body.textContent = '';
 
-  if (waActive) {
+  var igUrl = ig.activo !== false ? safeUrl(ig.url) : '';
+  var igUser = txt(ig.usuario);
+
+  if (waActive || igUrl) {
     var row = el('div', 'wa-row');
-    var btn = el('a', 'btn btn-wa');
-    btn.href = waUrl; btn.target = '_blank'; btn.rel = 'noopener noreferrer';
-    btn.innerHTML = ICON_CHAT;
-    btn.appendChild(document.createTextNode('Pedir por WhatsApp'));
-    row.appendChild(btn);
+    if (waActive) {
+      var btn = el('a', 'btn btn-wa');
+      btn.href = waUrl; btn.target = '_blank'; btn.rel = 'noopener noreferrer';
+      btn.innerHTML = ICON_CHAT;
+      btn.appendChild(document.createTextNode('Pedir por WhatsApp'));
+      row.appendChild(btn);
+    }
+    if (igUrl) {
+      var igBtn = el('a', 'btn btn-ig');
+      igBtn.href = igUrl; igBtn.target = '_blank'; igBtn.rel = 'noopener noreferrer';
+      igBtn.setAttribute('aria-label', igUser ? 'Abrir Instagram ' + igUser : 'Abrir perfil de Instagram');
+      igBtn.innerHTML = ICON_IG;
+      igBtn.appendChild(document.createTextNode(igUser || 'Instagram'));
+      row.appendChild(igBtn);
+    }
     body.appendChild(row);
   }
 

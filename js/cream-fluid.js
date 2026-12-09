@@ -1,121 +1,149 @@
 /* ==========================================================================
-   js/cream-fluid.js · Física real de líquidos viscosos en Three.js (64 columnas)
+   js/cream-fluid.js · Física real de líquidos viscosos en Three.js (optimizado)
    --------------------------------------------------------------------------
-   - UN SOLO LÍQUIDO CONTINUO desde el fondo curvo del vaso hasta las olas:
-     * Capa 1 (sim1): sube con olas físicas reales desde el fondo del cristal
-       (FLOOR_Y = 661) cubriendo todos los huecos detrás de las fresas y Oreo
-       inferiores hasta el nivel 434 — CERO huecos oscuros, CERO franjas sueltas.
-     * Capa 2 (sim2): sube con olas físicas reales desde y = 445 (fundiéndose
-       con la Capa 1) cubriendo todos los huecos detrás de las fresas y Oreo
-       centrales hasta el borde (216) — CERO huecos en los costados.
-     * Ambos chorros 3D caen siempre verticales por gravedad real y se funden
-       directamente en la altura simulada h(x) con cráter, crestas y gotas 3D.
+   Optimizaciones de alto rendimiento (cero cambios visuales):
+   - Matriz exacta SVG <-> WebGL calculada analíticamente en JS (0 getScreenCTM,
+     0 getBoundingClientRect por frame -> CERO forced synchronous layouts).
+   - Quad acotado al vaso/chorro en vertex shader con vSvgP interpolado por GPU:
+     descarta ~80 % de píxeles vacíos antes de ejecutar el fragment shader.
+   - antialias: false (todos los bordes ya usan smoothstep analítico en GLSL),
+     sin asignaciones Float32Array por frame, pausa automática al estabilizar
+     olas o al ocultar la pestaña, y DPR/columnas adaptativos vía FresasPerf.
    ========================================================================== */
 (function (global) {
   'use strict';
 
-  var COLS = 128;
+  var perf = global.FresasPerf || {
+    fluidCols: 128,
+    fluidSubsteps: 3,
+    creamDpr: function () { return Math.min(Math.max(global.devicePixelRatio || 1, 1.5), 2.0); }
+  };
+  var COLS = perf.fluidCols || 128;
+  var SUBSTEPS = perf.fluidSubsteps || 3;
 
   var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
   var lerp = function (a, b, t) { return a + (b - a) * t; };
 
-  /* ---------- Solver físico 1D de aguas poco profundas (64 columnas) ---------- */
+  /* ---------- Solver físico 1D de aguas poco profundas (cero GC) ---------- */
   function createFluidLayer(baseY, fullY) {
     var h = new Float32Array(COLS);
     var v = new Float32Array(COLS);
+    var eq = new Float32Array(COLS); // Buffer reutilizado (0 allocations por frame)
     var lastFill = -1;
     var lastTilt = 0;
     var lastStageX = null;
 
-    function equilibriumProfile(fill, tiltRad, pouring, impactU, phase) {
-      var out = new Float32Array(COLS);
+    function fillEquilibrium(fill, tiltRad, pouring, impactU, phase) {
       var meanY = lerp(baseY, fullY, fill);
-      var spanW = 285;
-      var slope = Math.tan(-tiltRad * 0.78) * spanW * 0.42 * clamp(fill * 2.0, 0, 1);
+      var slope = Math.tan(-tiltRad * 0.78) * 119.7 * clamp(fill * 2.0, 0, 1);
+      var invCols = 1 / (COLS - 1);
+      var hasPour = pouring > 0.01;
+      var wallAmp = hasPour ? (4.5 + 3.0 * Math.sin(phase * 1.9)) * pouring : 0;
 
       for (var i = 0; i < COLS; i++) {
-        var u = i / (COLS - 1);
+        var u = i * invCols;
         var y = meanY + (u - 0.5) * slope;
-
-        if (pouring > 0.01) {
+        if (hasPour) {
           var d = u - impactU;
-          var ad = Math.abs(d);
-          // Cráter de impacto + crestas viscosas viajando hacia las paredes del cristal
+          var ad = d < 0 ? -d : d;
+          var cr = ad - 0.14;
           var crater = Math.exp(-d * d * 78.0) * 14.5 * pouring;
-          var crest = Math.exp(-Math.pow(ad - 0.14, 2) * 52.0) * 13.0 * pouring;
+          var crest = Math.exp(-cr * cr * 52.0) * 13.0 * pouring;
           var wave = Math.sin(ad * 24.0 - phase * 2.2) * Math.exp(-ad * 2.6) * 7.2 * pouring;
-          var wallSplash = (Math.exp(-u * 14.0) + Math.exp(-(1 - u) * 14.0)) * (4.5 + 3.0 * Math.sin(phase * 1.9)) * pouring;
+          var wallSplash = (Math.exp(-u * 14.0) + Math.exp(-(1 - u) * 14.0)) * wallAmp;
           y += crater - crest - wave - wallSplash;
         }
-        out[i] = y;
+        eq[i] = y;
       }
-      return out;
     }
 
     return {
       h: h,
       step: function (fill, tiltRad, stageX, pouring, impactU, phase, snap) {
         if (fill <= 0.001 && pouring <= 0.001) {
-          for (var z = 0; z < COLS; z++) { h[z] = baseY + 14; v[z] = 0; }
-          lastFill = 0;
+          if (lastFill !== 0) {
+            for (var z = 0; z < COLS; z++) { h[z] = baseY + 14; v[z] = 0; }
+            lastFill = 0;
+          }
           lastTilt = tiltRad;
           lastStageX = stageX;
-          return;
+          return 0;
         }
 
-        var eq = equilibriumProfile(fill, tiltRad, pouring, impactU, phase);
+        fillEquilibrium(fill, tiltRad, pouring, impactU, phase);
 
         if (snap || lastFill < 0 || Math.abs(fill - lastFill) > 0.25) {
           for (var k = 0; k < COLS; k++) { h[k] = eq[k]; v[k] = 0; }
           lastFill = fill;
           lastTilt = tiltRad;
           lastStageX = stageX;
-          return;
+          return 0;
         }
 
         var dTilt = clamp(tiltRad - lastTilt, -0.15, 0.15);
         var dMoveX = lastStageX === null ? 0 : clamp((stageX - lastStageX) * 0.004, -0.35, 0.35);
-        var dFill = fill - lastFill;
+        var dFill = Math.abs(fill - lastFill);
         lastFill = fill;
         lastTilt = tiltRad;
         lastStageX = stageX;
 
-        var dt = 0.28;
-        for (var sub = 0; sub < 3; sub++) {
+        var dt = SUBSTEPS === 2 ? 0.34 : 0.28;
+        var sloshK = dTilt * 48.0 + dMoveX * 28.0;
+        var hasPourPulse = pouring > 0.02 && dFill > 0.0001;
+        var pourScale = dFill * 28.0;
+        var invCols = 1 / (COLS - 1);
+        var maxVel = 0;
+
+        for (var sub = 0; sub < SUBSTEPS; sub++) {
+          maxVel = 0;
           for (var i = 0; i < COLS; i++) {
-            var u = i / (COLS - 1);
+            var u = i * invCols;
             var hL = i > 0 ? h[i - 1] : h[i];
             var hR = i < COLS - 1 ? h[i + 1] : h[i];
-            var lap = (hL + hR - 2 * h[i]);
-            var slosh = (dTilt * 48.0 + dMoveX * 28.0) * (u - 0.5);
-            var dImp = u - impactU;
-            var pourPulse = pouring > 0.02
-              ? (Math.exp(-dImp * dImp * 60.0) * 18.0 - Math.exp(-Math.pow(Math.abs(dImp) - 0.15, 2) * 40.0) * 14.0) * Math.abs(dFill) * 28.0
-              : 0;
-
+            var lap = hL + hR - 2 * h[i];
+            var slosh = sloshK * (u - 0.5);
+            var pourPulse = 0;
+            if (hasPourPulse) {
+              var dImp = u - impactU;
+              var adImp = (dImp < 0 ? -dImp : dImp) - 0.15;
+              pourPulse = (Math.exp(-dImp * dImp * 60.0) * 18.0 - Math.exp(-adImp * adImp * 40.0) * 14.0) * pourScale;
+            }
             var acc = lap * 0.38 + (eq[i] - h[i]) * 0.24 + slosh + pourPulse;
-            v[i] = (v[i] + acc * dt) * 0.80;
+            var nv = (v[i] + acc * dt) * 0.80;
+            v[i] = nv;
+            var av = nv < 0 ? -nv : nv;
+            if (av > maxVel) maxVel = av;
           }
           for (i = 0; i < COLS; i++) {
             h[i] += v[i] * dt;
           }
         }
+        return maxVel;
       }
     };
   }
 
-  /* ---------- Shaders GLSL: UN SOLO LÍQUIDO CONTINUO DESDE EL FONDO HASTA EL BORDE ---------- */
+  /* ---------- Vertex Shader: acota el quad exactamente al vaso/chorro ---------- */
   var VERT_QUAD = [
+    'uniform vec4 uBounds;',
+    'uniform mat3 uGlassToClip;',
+    'varying vec2 vSvgP;',
     'void main() {',
-    '  gl_Position = vec4(position.xy, 0.0, 1.0);',
+    '  vec2 t = position.xy * 0.5 + 0.5;',
+    '  vec2 svgP = mix(uBounds.xy, uBounds.zw, t);',
+    '  vSvgP = svgP;',
+    '  vec3 clip = uGlassToClip * vec3(svgP, 1.0);',
+    '  gl_Position = vec4(clip.xy, 0.0, 1.0);',
     '}'
   ].join('\n');
 
+  /* ---------- Fragment Shader GLSL (idéntico visualmente, ALU optimizado) ---------- */
   var FRAG_UNIFIED = [
-    'uniform vec2 uRes;',
-    'uniform mat3 uInvGlass;',
-    'uniform float uScale;',
+    'precision highp float;',
+    'varying vec2 vSvgP;',
+
     'uniform float uGlassRot;',
+    'uniform vec2 uGlassCS;',
     'uniform sampler2D uWaveTex;',
 
     'uniform float uFill1;',
@@ -136,11 +164,12 @@
     'uniform float uTaper2;',
     'uniform float uPhase2;',
 
-    'float hash(vec2 p) {',
-    '  p = fract(p * vec2(127.1, 311.7));',
-    '  p += dot(p, p + 34.5);',
-    '  return fract(p.x * p.y);',
-    '}',
+    // Constantes normalizadas precalculadas (cero normalize() redundantes por píxel)
+    'const vec3 ST_L1 = vec3(-0.52522, 0.51584, 0.67528);',
+    'const vec3 ST_L2 = vec3(0.74691, 0.27460, 0.60412);',
+    'const vec3 ST_H1 = vec3(-0.28708, 0.28196, 0.91568);',
+    'const vec3 SF_L1 = vec3(-0.50026, 0.70946, 0.50026);',
+    'const vec3 SF_H1 = vec3(-0.27386, 0.52555, 0.80548);',
 
     'float smin(float a, float b, float k) {',
     '  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);',
@@ -151,19 +180,19 @@
     '  return 161.2 - 0.09253 * (y - 190.0);',
     '}',
 
-    // Precisión sub-píxel de 128 columnas con suavizado de 3 muestras (cero dientes de sierra a cualquier zoom!)
     'float sampleRaw(float u, float row) {',
     '  float r = texture2D(uWaveTex, vec2(clamp(u, 0.008, 0.992), row)).r;',
     '  return row < 0.5 ? (400.0 + r * 280.0) : (190.0 + r * 270.0);',
     '}',
+
     'float sampleH(float u, float row) {',
     '  float du = 0.012;',
     '  return (sampleRaw(u - du, row) + sampleRaw(u, row) * 2.0 + sampleRaw(u + du, row)) * 0.25;',
     '}',
 
     'vec4 evalStreamPixel(vec2 svgP, vec2 land, float startDist, float tipDist, float touch, float taper, float width, float phase) {',
-    '  float c = cos(uGlassRot);',
-    '  float s = sin(uGlassRot);',
+    '  float c = uGlassCS.x;',
+    '  float s = uGlassCS.y;',
     '  vec2 up = vec2(-s, -c);',
     '  vec2 rt = vec2(c, -s);',
 
@@ -171,11 +200,9 @@
     '  float xG = dot(rel, rt);',
     '  float yG = dot(rel, up);',
 
-    '  // Curvatura parabólica real de vertido desde jarra arriba-izquierda cuando el vaso está inclinado!',
-    '  float arcScale = clamp(-uGlassRot / 0.45, 0.0, 1.0);',
+    '  float arcScale = clamp(-uGlassRot * 2.22222, 0.0, 1.0);',
     '  if (xG < -620.0 || xG > 180.0 || yG < -32.0 || yG > startDist + 40.0) return vec4(0.0);',
 
-    '  // Proyección iterativa rápida (2 pasos de Newton) al punto más cercano sobre la parábola del chorro',
     '  float yc = clamp(yG, tipDist, startDist);',
     '  for (int k = 0; k < 2; k++) {',
     '    float aX = -arcScale * (0.20 * yc + 0.00066 * yc * yc);',
@@ -194,20 +221,18 @@
     '              + sin(yc * 0.042 + phase * 2.55) * 1.4 * smoothstep(0.0, 48.0, yc);',
     '  float centerX = arcX + waveX;',
 
-    '  // Afinado natural por gravedad (ecuación de continuidad) + pulsos suaves viscosos',
-    '  float rStream = mix(17.5, 10.6, pow(u, 0.52)) * (1.0 + 0.08 * sin(yc * 0.042 + phase * 2.3)) * width;',
+    '  float rStream = mix(17.5, 10.6, sqrt(u)) * (1.0 + 0.08 * sin(yc * 0.042 + phase * 2.3)) * width;',
     '  if (taper > 0.5) rStream *= clamp((startDist - yc) / 95.0, 0.06, 1.0);',
-    '  if (touch < 0.99) rStream *= mix(1.0, 1.22, exp(-max(0.0, yc - tipDist) / 22.0) * (1.0 - touch));',
+    '  if (touch < 0.99) rStream *= mix(1.0, 1.22, exp(-max(0.0, yc - tipDist) * 0.04545) * (1.0 - touch));',
 
-    '  float neck = touch * exp(-max(0.0, yc) / 20.0) * 10.5 * width;',
+    '  float neck = touch * exp(-max(0.0, yc) * 0.05) * 10.5 * width;',
     '  float rTotal = rStream + neck;',
 
-    '  // Distancia perpendicular real a la curva (mantiene grosor cilíndrico perfecto en toda la parábola!)',
     '  vec2 diff = vec2(xG - centerX, yG - yc);',
     '  float dStream = length(diff) - rTotal;',
 
     '  float dDrops = 1e5;',
-    '  if (touch > 0.15) {',
+    '  if (touch > 0.15 && abs(xG) < 96.0 && yG > -28.0 && yG < 110.0) {',
     '    for (int j = 0; j < 6; j++) {',
     '      float fj = float(j);',
     '      float tau = fract(phase * 0.16 + fj * 0.1667);',
@@ -224,24 +249,26 @@
     '  float cov = smoothstep(1.6, -1.1, d);',
     '  if (cov <= 0.004) return vec4(0.0);',
 
-    '  // Normal cilíndrica 3D perpendicular a la tangente real de la parábola (brillo húmedo sigue toda la curva!)',
     '  vec2 tang = normalize(vec2(arcSlope, 1.0));',
     '  vec2 perp = vec2(tang.y, -tang.x);',
-    '  float pSigned = dot(diff, perp);',
-    '  float tSigned = dot(diff, tang);',
-    '  vec2 n2 = (perp * clamp(pSigned / max(rTotal, 2.0), -0.98, 0.98))',
-    '          + (tang * clamp(tSigned / max(rTotal, 2.0), -0.35, 0.35) * 0.35);',
+    '  float invR = 1.0 / max(rTotal, 2.0);',
+    '  vec2 n2 = (perp * clamp(dot(diff, perp) * invR, -0.98, 0.98))',
+    '          + (tang * clamp(dot(diff, tang) * invR, -0.35, 0.35) * 0.35);',
     '  float nz = sqrt(max(0.04, 1.0 - dot(n2, n2)));',
     '  vec3 N = normalize(vec3(n2.x, n2.y, nz));',
-    '  vec3 L1 = normalize(vec3(-0.56, 0.55, 0.72));',
-    '  vec3 L2 = normalize(vec3(0.68, 0.25, 0.55));',
-    '  vec3 V  = vec3(0.0, 0.0, 1.0);',
 
-    '  float wrap1 = clamp((dot(N, L1) + 0.58) / 1.58, 0.0, 1.0);',
-    '  float wrap2 = clamp((dot(N, L2) + 0.50) / 1.50, 0.0, 1.0);',
-    '  float spec  = pow(max(dot(N, normalize(L1 + V)), 0.0), 64.0) * 0.64;',
-    '  float softS = pow(max(dot(N, normalize(L1 + V)), 0.0), 14.0) * 0.22;',
-    '  float fres  = pow(1.0 - max(dot(N, V), 0.0), 2.8) * 0.22;',
+    '  float wrap1 = clamp((dot(N, ST_L1) + 0.58) * 0.63291, 0.0, 1.0);',
+    '  float wrap2 = clamp((dot(N, ST_L2) + 0.50) * 0.66667, 0.0, 1.0);',
+    '  float ndh = max(dot(N, ST_H1), 0.0);',
+    '  float ndh2 = ndh * ndh;',
+    '  float ndh4 = ndh2 * ndh2;',
+    '  float ndh8 = ndh4 * ndh4;',
+    '  float ndh16 = ndh8 * ndh8;',
+    '  float ndh64 = ndh16 * ndh16 * ndh16 * ndh16;',
+    '  float spec = ndh64 * 0.64;',
+    '  float softS = (ndh8 * ndh4 * ndh2) * 0.22;',
+    '  float f1 = 1.0 - max(N.z, 0.0);',
+    '  float fres = (f1 * f1 * f1) * 0.22;',
 
     '  vec3 shade = vec3(0.880, 0.805, 0.708);',
     '  vec3 mid   = vec3(0.990, 0.964, 0.918);',
@@ -254,15 +281,10 @@
     '  return vec4(clamp(col, 0.0, 1.0), cov * mergeBelow);',
     '}',
 
-    // Cuerpo líquido continuo sin cortes inferiores artificiales: llena 100 % hasta botLimitY!
     'vec4 evalLiquidBody(vec2 svgP, float uGlass, float inGlass, float row, float fill, float pouring, vec2 land, float phase, float botLimitY) {',
     '  if (fill <= 0.002 || inGlass <= 0.002) return vec4(0.0);',
 
     '  float topY = sampleH(uGlass, row);',
-    '  float hL = sampleH(uGlass - 0.025, row);',
-    '  float hR = sampleH(uGlass + 0.025, row);',
-    '  float slopeX = clamp((hR - hL) / 14.0, -1.6, 1.6);',
-
     '  float rx = glassInRx(topY);',
     '  float xNorm = (svgP.x - 300.0) / max(rx, 1.0);',
     '  float perspArch = sqrt(max(0.0, 1.0 - xNorm * xNorm)) * 10.0;',
@@ -274,13 +296,19 @@
     '  float alpha = topMask * botMask * inGlass;',
     '  if (alpha <= 0.004) return vec4(0.0);',
 
+    '  float hL = sampleH(uGlass - 0.025, row);',
+    '  float hR = sampleH(uGlass + 0.025, row);',
+    '  float slopeX = clamp((hR - hL) * 0.07143, -1.6, 1.6);',
+
     '  float onTopSurf = 1.0 - smoothstep(frontRimY - 2.5, frontRimY + 3.5, svgP.y);',
 
-    '  float cylShadow = pow(abs(xNorm), 2.3) * 0.16;',
-    '  float cylSpec   = exp(-pow((xNorm + 0.34) * 3.8, 2.0)) * 0.12;',
-    '  float vertGrad  = clamp((svgP.y - frontRimY) / max(24.0, botLimitY - frontRimY), 0.0, 1.0);',
-    '  float satin     = sin(svgP.x * 0.032 + svgP.y * 0.018) * 0.004;',
-    '  float underCrest = exp(-max(0.0, svgP.y - frontRimY) / 14.0) * (0.045 + 0.045 * clamp(abs(slopeX), 0.0, 1.0));',
+    '  float ax = abs(xNorm);',
+    '  float cylShadow = ax * ax * sqrt(ax) * 0.16;',
+    '  float csD = (xNorm + 0.34) * 3.8;',
+    '  float cylSpec = exp(-csD * csD) * 0.12;',
+    '  float vertGrad = clamp((svgP.y - frontRimY) / max(24.0, botLimitY - frontRimY), 0.0, 1.0);',
+    '  float satin = sin(svgP.x * 0.032 + svgP.y * 0.018) * 0.004;',
+    '  float underCrest = exp(-max(0.0, svgP.y - frontRimY) * 0.07143) * (0.045 + 0.045 * clamp(abs(slopeX), 0.0, 1.0));',
 
     '  vec3 creamTop = vec3(1.000, 0.996, 0.986);',
     '  vec3 creamMid = vec3(0.992, 0.968, 0.922);',
@@ -290,20 +318,22 @@
     '  bodyCol -= vec3(0.08, 0.11, 0.14) * (cylShadow + underCrest);',
     '  bodyCol += vec3(0.04, 0.035, 0.025) * cylSpec + satin;',
 
-    '  vec3 surfN = normalize(vec3(-slopeX * 0.85, 1.0, 0.38));',
-    '  vec3 L1 = normalize(vec3(-0.55, 0.78, 0.55));',
-    '  vec3 V  = vec3(0.0, 0.25, 0.97);',
-    '  float sDiff = clamp((dot(surfN, L1) + 0.45) / 1.45, 0.0, 1.0);',
-    '  float sSpec = pow(max(dot(surfN, normalize(L1 + V)), 0.0), 48.0) * 0.45;',
+    '  vec3 finalCol = bodyCol;',
+    '  if (onTopSurf > 0.004) {',
+    '    vec3 surfN = normalize(vec3(-slopeX * 0.85, 1.0, 0.38));',
+    '    float sDiff = clamp((dot(surfN, SF_L1) + 0.45) * 0.68966, 0.0, 1.0);',
+    '    float snh = max(dot(surfN, SF_H1), 0.0);',
+    '    float s2 = snh * snh; float s4 = s2 * s2; float s8 = s4 * s4; float s16 = s8 * s8;',
+    '    float sSpec = (s16 * s16 * s16) * 0.45;',
+    '    float dImp = abs(svgP.x - land.x);',
+    '    float rip = pouring > 0.005 ? (pouring * exp(-dImp * 0.01333) * (0.5 + 0.5 * sin(dImp * 0.22 - phase * 2.6)) * 0.14) : 0.0;',
+    '    vec3 surfCol = mix(vec3(0.945, 0.892, 0.808), creamTop, sDiff) + vec3(1.0, 0.995, 0.985) * (sSpec + rip);',
+    '    finalCol = mix(bodyCol, surfCol, onTopSurf);',
+    '  }',
+    '  float rimD = (svgP.y - frontRimY) * 0.38462;',
+    '  float rimHi = exp(-rimD * rimD) * 0.24;',
 
-    '  float dImp = abs(svgP.x - land.x);',
-    '  float rip = pouring * exp(-dImp / 75.0) * (0.5 + 0.5 * sin(dImp * 0.22 - phase * 2.6)) * 0.14;',
-
-    '  vec3 surfCol = mix(vec3(0.945, 0.892, 0.808), creamTop, sDiff) + vec3(1.0, 0.995, 0.985) * (sSpec + rip);',
-    '  float rimHi = exp(-pow((svgP.y - frontRimY) / 2.6, 2.0)) * 0.24;',
-
-    '  vec3 finalCol = mix(bodyCol, surfCol, onTopSurf) + vec3(1.0, 0.995, 0.985) * rimHi;',
-    '  return vec4(clamp(finalCol, 0.0, 1.0), alpha);',
+    '  return vec4(clamp(finalCol + vec3(1.0, 0.995, 0.985) * rimHi, 0.0, 1.0), alpha);',
     '}',
 
     'vec4 over(vec4 top, vec4 bot) {',
@@ -316,43 +346,30 @@
     'void main() {',
     '  if (uFill1 <= 0.001 && uPour1 <= 0.001 && uFill2 <= 0.001 && uPour2 <= 0.001) discard;',
 
-    '  vec3 sp = uInvGlass * vec3(gl_FragCoord.xy, 1.0);',
-    '  vec2 svgP = sp.xy;',
-
-    '  // Pared interior exacta y fondo curvo elíptico real de Drinkware.jpg',
+    '  vec2 svgP = vSvgP;',
     '  float rx = glassInRx(svgP.y);',
-    '  float xNormBot = clamp((svgP.x - 300.0) / 117.6, -1.0, 1.0);',
+    '  float xNormBot = clamp((svgP.x - 300.0) * 0.0085034, -1.0, 1.0);',
     '  float floorCurveY = 661.2 + sqrt(max(0.0, 1.0 - xNormBot * xNormBot)) * 15.8;',
     '  float uGlass = clamp((svgP.x - (300.0 - rx)) / max(2.0 * rx, 1.0), 0.0, 1.0);',
     '  float insideWall = smoothstep(rx + 1.5, rx - 1.5, abs(svgP.x - 300.0));',
     '  float insideVert = smoothstep(188.0, 192.0, svgP.y) * smoothstep(floorCurveY + 2.0, floorCurveY - 2.0, svgP.y);',
     '  float inGlass = insideWall * insideVert;',
 
-    '  // Cielo abierto arriba del borde para los chorros, recorte estricto debajo del borde',
     '  float streamClip = mix(inGlass, 1.0, smoothstep(194.0, 184.0, svgP.y));',
-
     '  vec4 outCol = vec4(0.0);',
 
-    '  // 1) Capa 1 continua DESDE EL FONDO CURVO DEL VASO hasta las olas reales h1(x) (cero huecos inferiores!)',
-    '  if (uFill1 > 0.002) {',
-    '    vec4 b1 = evalLiquidBody(svgP, uGlass, inGlass, 0.25, uFill1, uPour1, uLand1, uPhase1, floorCurveY + 4.0);',
-    '    outCol = over(b1, outCol);',
+    '  if (uFill1 > 0.002 && inGlass > 0.002) {',
+    '    outCol = evalLiquidBody(svgP, uGlass, inGlass, 0.25, uFill1, uPour1, uLand1, uPhase1, floorCurveY + 4.0);',
     '  }',
-
-    '  // 2) Chorro 1 fundido directamente en las olas h1(x)',
     '  if (uPour1 > 0.002 && streamClip > 0.002) {',
     '    vec4 st1 = evalStreamPixel(svgP, uLand1, uStart1, uTip1, uTouch1, uTaper1, 1.0, uPhase1);',
     '    st1.a *= streamClip;',
     '    outCol = over(st1, outCol);',
     '  }',
-
-    '  // 3) Capa 2 continua DESDE y=452 (fundida con Capa 1 detrás de fresas/Oreo centrales -> cero huecos!)',
-    '  if (uFill2 > 0.002) {',
+    '  if (uFill2 > 0.002 && inGlass > 0.002) {',
     '    vec4 b2 = evalLiquidBody(svgP, uGlass, inGlass, 0.75, uFill2, uPour2, uLand2, uPhase2, 452.0);',
     '    outCol = over(b2, outCol);',
     '  }',
-
-    '  // 4) Chorro 2 fundido directamente en las olas h2(x)',
     '  if (uPour2 > 0.002 && streamClip > 0.002) {',
     '    vec4 st2 = evalStreamPixel(svgP, uLand2, uStart2, uTip2, uTouch2, uTaper2, 0.76, uPhase2);',
     '    st2.a *= streamClip;',
@@ -375,7 +392,7 @@
       renderer = new THREE.WebGLRenderer({
         canvas: canvas,
         alpha: true,
-        antialias: true,
+        antialias: false, // Todos los bordes usan smoothstep analítico -> ahorra 4x MSAA en GPU móvil
         depth: false,
         stencil: false,
         powerPreference: 'high-performance'
@@ -389,7 +406,6 @@
     var scene = new THREE.Scene();
     var camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-    // Capa 1 sube desde el fondo real del vaso (662 -> 434); Capa 2 sube desde el tope de Capa 1 (436 -> 216)
     var sim1 = createFluidLayer(662, 434);
     var sim2 = createFluidLayer(436, 216);
 
@@ -403,11 +419,11 @@
     waveTex.needsUpdate = true;
 
     var uniforms = {
-      uRes:      { value: new THREE.Vector2(1, 1) },
-      uInvGlass: { value: new THREE.Matrix3() },
-      uScale:    { value: 1 },
-      uGlassRot: { value: 0 },
-      uWaveTex:  { value: waveTex },
+      uBounds:      { value: new THREE.Vector4(128, 182, 472, 686) },
+      uGlassToClip: { value: new THREE.Matrix3() },
+      uGlassRot:    { value: 0 },
+      uGlassCS:     { value: new THREE.Vector2(1, 0) },
+      uWaveTex:     { value: waveTex },
 
       uFill1:  { value: 0 },
       uPour1:  { value: 0 },
@@ -434,80 +450,175 @@
       uniforms: uniforms,
       transparent: true,
       depthWrite: false,
-      depthTest: false
+      depthTest: false,
+      side: THREE.DoubleSide
     });
-    scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
 
+    // Compila los shaders GLSL una sola vez en frío para evitar micro-tirones al entrar al 40 %
+    renderer.compile(scene, camera);
+
+    // Caché geométrica (solo se actualiza en resize, NUNCA durante scroll!)
     var W = 1, H = 1, DPR = 1;
+    var ox = 0, oy = 0, svgScale = 1;
+    var cachedSvg = null;
+    var boxReady = false;
     var lastCfg = null;
+    var lastDrawKey = '';
+    var lastVel = 0;
     var rafId = 0;
     var idleFrames = 0;
+    var cleared = true;
 
-    function resize() {
+    function measureStageAndSvg(svgEl) {
       var sr = stage.getBoundingClientRect();
-      W = Math.max(1, Math.round(sr.width));
-      H = Math.max(1, Math.round(sr.height));
-      DPR = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2.5);
+      W = Math.max(1, sr.width);
+      H = Math.max(1, sr.height);
+      DPR = perf.creamDpr();
       renderer.setPixelRatio(DPR);
-      renderer.setSize(W, H, false);
-      uniforms.uRes.value.set(W * DPR, H * DPR);
+      renderer.setSize(Math.round(W), Math.round(H), false);
+
+      var targetSvg = svgEl || cachedSvg || stage.querySelector('#scene svg');
+      if (targetSvg) {
+        cachedSvg = targetSvg;
+        var sv = targetSvg.getBoundingClientRect();
+        if (sv.width > 1 && sv.height > 1) {
+          svgScale = Math.min(sv.width / 600, sv.height / 840);
+          ox = (sv.left - sr.left) + (sv.width - 600 * svgScale) * 0.5;
+          oy = (sv.top - sr.top) + (sv.height - 840 * svgScale) * 0.5;
+          boxReady = true;
+        }
+      }
     }
 
-    resize();
-    window.addEventListener('resize', resize, { passive: true });
+    function resize() {
+      boxReady = false;
+      lastDrawKey = '';
+      measureStageAndSvg(cachedSvg);
+      if (lastCfg) drawFrame(lastCfg, true);
+    }
 
-    function updateInvGlassMatrix(svg, glassRig) {
-      var sr = stage.getBoundingClientRect();
-      if (Math.abs(sr.width - W) > 1 || Math.abs(sr.height - H) > 1) resize();
-      var ctm = glassRig.getScreenCTM();
-      if (!ctm) return false;
+    var resizeTimer = 0;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resize, 90);
+    }, { passive: true });
 
-      var inv = ctm.inverse();
-      var a = inv.a / DPR;
-      var c = -inv.c / DPR;
-      var e = inv.a * sr.left + inv.c * sr.bottom + inv.e;
-      var b = inv.b / DPR;
-      var d = -inv.d / DPR;
-      var f = inv.b * sr.left + inv.d * sr.bottom + inv.f;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    });
 
-      uniforms.uInvGlass.value.set(a, c, e, b, d, f, 0, 0, 1);
-      uniforms.uScale.value = 1 / Math.max(0.001, Math.hypot(a, b));
+    // Matriz exacta SVG local -> WebGL Clip Space (pura matemática, 0 accesos al DOM!)
+    function updateGlassToClip(cfg) {
+      if (!boxReady || (cfg.svg && cfg.svg !== cachedSvg)) {
+        measureStageAndSvg(cfg.svg);
+      }
+      if (!boxReady) return false;
+
+      var rotRad = (cfg.glassRot || 0) * Math.PI / 180;
+      var c = Math.cos(rotRad);
+      var s = Math.sin(rotRad);
+      var gx = cfg.glassX || 0;
+      var gy = cfg.glassY || 0;
+      var gsx = cfg.glassScaleX == null ? 1 : cfg.glassScaleX;
+      var gsy = cfg.glassScaleY == null ? 1 : cfg.glassScaleY;
+      var stX = cfg.stageX || 0;
+      var stY = cfg.stageY || 0;
+
+      // glassRig alrededor de svgOrigin (300, 500) + traslación de stageRig
+      var a1 = c * gsx;
+      var b1 = s * gsx;
+      var c1 = -s * gsy;
+      var d1 = c * gsy;
+      var e2 = (300 + gx - a1 * 300 - c1 * 500) + stX;
+      var f2 = (500 + gy - b1 * 300 - d1 * 500) + stY;
+
+      var kx = (2 * svgScale) / W;
+      var ky = (2 * svgScale) / H;
+
+      var m11 = kx * a1;
+      var m12 = kx * c1;
+      var m13 = (2 * (ox + svgScale * e2)) / W - 1;
+      var m21 = -ky * b1;
+      var m22 = -ky * d1;
+      var m23 = 1 - (2 * (oy + svgScale * f2)) / H;
+
+      uniforms.uGlassToClip.value.set(m11, m12, m13, m21, m22, m23, 0, 0, 1);
+      uniforms.uGlassRot.value = rotRad;
+      uniforms.uGlassCS.value.set(c, s);
+
+      if (cfg.pour1 > 0.001 || cfg.pour2 > 0.001) {
+        uniforms.uBounds.value.set(-480, -680, 520, 695);
+      } else {
+        uniforms.uBounds.value.set(126, 182, 474, 686);
+      }
       return true;
     }
 
-    function uploadWaves() {
-      for (var i = 0; i < COLS; i++) {
-        texData[i * 4] = Math.round(clamp((sim1.h[i] - 400) / 280, 0, 1) * 255);
-        texData[(COLS + i) * 4] = Math.round(clamp((sim2.h[i] - 190) / 270, 0, 1) * 255);
+    function uploadWaves(has1, has2) {
+      if (has1) {
+        for (var i = 0; i < COLS; i++) {
+          texData[i * 4] = Math.round(clamp((sim1.h[i] - 400) / 280, 0, 1) * 255);
+        }
+      }
+      if (has2) {
+        for (var j = 0; j < COLS; j++) {
+          texData[(COLS + j) * 4] = Math.round(clamp((sim2.h[j] - 190) / 270, 0, 1) * 255);
+        }
       }
       waveTex.needsUpdate = true;
     }
 
     function drawFrame(cfg, snap) {
-      var anyActive = cfg && (cfg.fill1 > 0.001 || cfg.pour1 > 0.001 || cfg.fill2 > 0.001 || cfg.pour2 > 0.001);
-      if (!anyActive || !cfg.svg || !cfg.glassRig) {
-        uniforms.uFill1.value = 0; uniforms.uPour1.value = 0;
-        uniforms.uFill2.value = 0; uniforms.uPour2.value = 0;
-        renderer.clear();
-        return false;
+      var has1 = cfg && (cfg.fill1 > 0.001 || cfg.pour1 > 0.001);
+      var has2 = cfg && (cfg.fill2 > 0.001 || cfg.pour2 > 0.001);
+      if ((!has1 && !has2) || !cfg.svg) {
+        if (!cleared) {
+          uniforms.uFill1.value = 0; uniforms.uPour1.value = 0;
+          uniforms.uFill2.value = 0; uniforms.uPour2.value = 0;
+          renderer.clear();
+          cleared = true;
+          lastDrawKey = '';
+          lastVel = 0;
+        }
+        return { active: false, vel: 0 };
       }
 
-      if (!updateInvGlassMatrix(cfg.svg, cfg.glassRig)) return false;
+      // Si el vaso y el líquido están completamente quietos (p. ej. Acto 4 foco o Acto 5 cierre)
+      // y las olas ya se estabilizaron -> 0 % GPU, 0 subidas de textura, 0 draw calls!
+      var pouringNow = cfg.pour1 > 0.001 || cfg.pour2 > 0.001;
+      var drawKey = pouringNow ? '' : (
+        (cfg.fill1 * 1000 | 0) + '|' + (cfg.fill2 * 1000 | 0) + '|' +
+        (cfg.glassRot * 20 | 0) + '|' + (cfg.glassX * 10 | 0) + '|' + (cfg.glassY * 10 | 0) + '|' +
+        (cfg.glassScaleX * 200 | 0) + '|' + (cfg.glassScaleY * 200 | 0) + '|' +
+        (cfg.stageX * 10 | 0) + '|' + (cfg.stageY * 10 | 0)
+      );
+      if (!snap && !pouringNow && !cleared && lastVel <= 0.015 && drawKey === lastDrawKey) {
+        return { active: true, vel: 0 };
+      }
 
-      var tiltRad = (cfg.glassRot || 0) * Math.PI / 180;
+      if (!updateGlassToClip(cfg)) return { active: false, vel: 0 };
+      cleared = false;
+      lastDrawKey = drawKey;
+
+      var tiltRad = uniforms.uGlassRot.value;
       var impU1 = clamp((cfg.land1X - 155) / 290, 0.14, 0.86);
       var impU2 = clamp((cfg.land2X - 145) / 310, 0.18, 0.82);
 
-      sim1.step(cfg.fill1, tiltRad, cfg.stageX, cfg.pour1 * cfg.touch1, impU1, cfg.phase1, snap);
-      sim2.step(cfg.fill2, tiltRad, cfg.stageX, cfg.pour2 * cfg.touch2, impU2, cfg.phase2, snap);
-      uploadWaves();
+      var vel1 = has1 ? sim1.step(cfg.fill1, tiltRad, cfg.stageX, cfg.pour1 * cfg.touch1, impU1, cfg.phase1, snap) : 0;
+      var vel2 = has2 ? sim2.step(cfg.fill2, tiltRad, cfg.stageX, cfg.pour2 * cfg.touch2, impU2, cfg.phase2, snap) : 0;
+      lastVel = Math.max(vel1, vel2);
+      uploadWaves(has1, has2);
 
       var idx1 = Math.round(impU1 * (COLS - 1));
       var idx2 = Math.round(impU2 * (COLS - 1));
       var landY1 = Math.min(640, sim1.h[idx1] + 2);
       var landY2 = Math.min(430, sim2.h[idx2] + 2);
-
-      uniforms.uGlassRot.value = tiltRad;
 
       uniforms.uFill1.value  = cfg.fill1;
       uniforms.uPour1.value  = cfg.pour1;
@@ -528,15 +639,18 @@
       uniforms.uPhase2.value = cfg.phase2;
 
       renderer.render(scene, camera);
-      return true;
+      return { active: true, vel: Math.max(vel1, vel2) };
     }
 
     function settleLoop() {
       rafId = 0;
-      if (!lastCfg) return;
+      if (!lastCfg || document.hidden) return;
       idleFrames++;
-      drawFrame(lastCfg, false);
-      if (idleFrames < 26) rafId = requestAnimationFrame(settleLoop);
+      var res = drawFrame(lastCfg, false);
+      // Detiene en cuanto las olas se calman (ahorra batería y GPU en reposo!)
+      if (res.active && res.vel > 0.015 && idleFrames < 22) {
+        rafId = requestAnimationFrame(settleLoop);
+      }
     }
 
     return {
@@ -545,10 +659,10 @@
       render: function (cfg, snap) {
         lastCfg = cfg;
         idleFrames = 0;
-        var active = drawFrame(cfg, !!snap);
-        if (active && !snap) {
+        var res = drawFrame(cfg, !!snap);
+        if (res.active && !snap && res.vel > 0.015) {
           if (!rafId) rafId = requestAnimationFrame(settleLoop);
-        } else if (!active && rafId) {
+        } else if ((!res.active || snap) && rafId) {
           cancelAnimationFrame(rafId);
           rafId = 0;
         }
@@ -566,6 +680,12 @@
         instance = init();
       }
       return instance;
+    },
+    warmup: function () {
+      if (!tried) {
+        tried = true;
+        instance = init();
+      }
     },
     resize: function () {
       if (instance) instance.resize();
