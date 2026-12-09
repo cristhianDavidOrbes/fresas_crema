@@ -1,0 +1,736 @@
+/* ==========================================================================
+   Fresas con crema · campaña gastronómica de estudio con identidad de marca
+   Paleta: marfil cálido, velo rosado-fresa de luz de rebote, mesa vainilla
+   tostada, marrón espresso editorial y rojo fresa intenso en producto y botones.
+   Tipografías del sistema (cero descargas externas).
+   ========================================================================== */
+
+:root {
+  --ivory: #fbf4e7;
+  --ivory-warm: #f4e6ce;
+  --ivory-deep: #ead6b7;
+  --ivory-card: #fffaf0;
+  --blush-soft: rgba(212, 92, 102, .11);
+  --caramel-soft: rgba(186, 134, 82, .16);
+  --espresso: #331e13;
+  --cocoa: #664939;
+  --hairline: rgba(51, 30, 19, .14);
+  --hairline-strong: rgba(51, 30, 19, .26);
+  --berry: #be112b;
+  --berry-deep: #960c21;
+  --shadow-btn: 0 12px 24px -10px rgba(150, 12, 33, .64);
+
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --header-h: 60px;
+  --stage-h: clamp(275px, 49svh, 460px);
+  --track-h: 620svh;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h) + 12px);
+}
+body {
+  margin: 0;
+  background: var(--ivory);
+  color: var(--espresso);
+  font: 400 1.0625rem/1.6 var(--sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-ok) { scroll-behavior: smooth; }
+}
+img { max-width: 100%; height: auto; }
+a { color: inherit; }
+code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .88em; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--espresso);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.skip-link {
+  position: fixed; left: 14px; top: -90px; z-index: 120;
+  background: var(--espresso); color: var(--ivory-card);
+  padding: .65rem 1.05rem; border-radius: 8px;
+  font-weight: 600; text-decoration: none;
+  transition: top .15s ease;
+}
+.skip-link:focus { top: 10px; }
+
+/* ---------- Encabezado con sello de marca ---------- */
+.site-header {
+  position: fixed; inset: 0 0 auto 0; z-index: 60;
+  height: var(--header-h);
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0 clamp(16px, 4.2vw, 52px);
+  background: rgba(251, 244, 231, .84);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--hairline);
+  transition: background-color .35s ease, border-color .35s ease, color .35s ease;
+}
+.is-dark-stage .site-header {
+  background: rgba(6, 5, 4, .95);
+  border-bottom-color: rgba(255, 244, 224, .10);
+  color: #fbf4e7;
+}
+.is-dark-stage .brand-mark {
+  border-color: rgba(251, 244, 231, .65);
+  background: rgba(255, 248, 236, .08);
+  color: #fbf4e7;
+}
+.is-dark-stage .nav-link { color: rgba(251, 244, 231, .88); }
+.brand {
+  display: inline-flex; align-items: center; gap: .65rem;
+  text-decoration: none; min-width: 0;
+}
+.brand-mark {
+  width: 32px; height: 32px; flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--espresso);
+  background: var(--ivory-card);
+  color: var(--espresso);
+  display: grid; place-items: center;
+  font: italic 700 .78rem/1 var(--serif);
+  letter-spacing: .04em;
+}
+.brand-name {
+  font: italic 600 1.24rem/1 var(--serif);
+  letter-spacing: -.005em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.site-nav { display: flex; align-items: center; gap: clamp(.7rem, 2.2vw, 1.8rem); flex: none; }
+.nav-link {
+  text-decoration: none; font-weight: 500; font-size: .95rem;
+  padding: .45rem .15rem; color: var(--espresso);
+}
+.nav-link:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
+
+/* ---------- Botones (rojo intenso reservado a los llamados a la acción) ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+  min-height: 48px; padding: .72rem 1.55rem;
+  border-radius: 999px; border: 1.5px solid transparent;
+  font: 600 .98rem/1.1 var(--sans); text-decoration: none; text-align: center;
+  cursor: pointer;
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.btn[hidden] { display: none; }
+.btn-primary, .btn-wa, .btn-small {
+  background: var(--berry); color: #fff; border-color: var(--berry);
+  box-shadow: var(--shadow-btn);
+}
+.btn-primary:hover, .btn-wa:hover, .btn-small:hover {
+  background: var(--berry-deep); border-color: var(--berry-deep);
+}
+.btn-primary:active, .btn-wa:active, .btn-small:active { transform: translateY(1px); }
+.btn-ghost {
+  background: rgba(255, 250, 240, .65); color: var(--espresso); border-color: var(--espresso);
+}
+.btn-ghost:hover { background: var(--espresso); color: var(--ivory-card); }
+.btn-small { min-height: 38px; padding: .42rem 1.15rem; font-size: .92rem; }
+.btn svg { width: 1.18em; height: 1.18em; flex: none; }
+
+/* ---------- Tipografía editorial ---------- */
+.chapter-note {
+  margin: 0 0 .7rem;
+  font: italic 500 1.06rem/1.2 var(--serif);
+  color: var(--cocoa);
+}
+.display, .title {
+  font-family: var(--serif);
+  font-weight: 600;
+  letter-spacing: -.022em;
+  margin: 0;
+  text-wrap: balance;
+  color: var(--espresso);
+}
+.display { font-size: clamp(2.75rem, 6.2vw, 5.4rem); line-height: .96; }
+.display-md { font-size: clamp(2.1rem, 4.2vw, 3.35rem); line-height: 1.02; }
+.title { font-size: clamp(2.05rem, 4.1vw, 3.4rem); line-height: 1.04; }
+.lead {
+  font: italic 400 clamp(1.22rem, 2.15vw, 1.72rem)/1.35 var(--serif);
+  margin: 1rem 0 0; color: var(--cocoa); max-width: 26rem; text-wrap: balance;
+}
+.body {
+  margin: 1rem 0 0; max-width: 27rem; color: var(--cocoa);
+  font-size: 1.08rem; line-height: 1.62;
+}
+.actions { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.85rem; }
+.scroll-cue {
+  display: none;
+  margin: 1.25rem 0 0;
+  font-size: .86rem; color: var(--cocoa);
+  opacity: .82;
+}
+.motion-ok .scroll-cue { display: block; }
+
+/* ---------- Tira horizontal de 3 tarjetas fotográficas artesanales (Paso 1) ---------- */
+.craft-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .85rem;
+  margin-top: 1.5rem;
+  max-width: 34rem;
+}
+.craft-card {
+  margin: 0;
+  padding: .62rem .62rem .68rem;
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(255, 253, 248, .88) 0%, rgba(251, 244, 231, .72) 100%);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid rgba(94, 58, 36, .14);
+  box-shadow:
+    0 18px 36px -22px rgba(51, 30, 19, .24),
+    inset 0 1px 0 rgba(255, 255, 255, .90);
+  display: grid;
+  gap: .52rem;
+}
+.craft-card-title {
+  font: italic 600 .9rem/1.15 var(--serif);
+  color: var(--espresso);
+  text-align: center;
+  letter-spacing: -.005em;
+  padding: .05rem .15rem 0;
+}
+.craft-card-media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--ivory-warm);
+}
+.craft-card-media img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Etiquetas editoriales (Paso 3) */
+.step-pills {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .48rem;
+  margin: 1.1rem 0 0;
+  padding: 0;
+}
+.step-pills li {
+  padding: .36rem .82rem;
+  border-radius: 999px;
+  border: 1px solid rgba(94, 58, 36, .20);
+  background: rgba(255, 252, 246, .78);
+  font-size: .82rem;
+  font-weight: 500;
+  color: var(--espresso);
+  letter-spacing: .01em;
+  transition: background-color .28s ease, border-color .28s ease, color .28s ease;
+}
+
+/* Notas editoriales complementarias en escritorio amplio (ocultan en móvil / modo estático) */
+.aside-note {
+  display: none;
+  position: relative;
+  padding: 1.25rem 1.35rem;
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(255, 253, 248, .78) 0%, rgba(251, 244, 231, .58) 100%);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid rgba(94, 58, 36, .13);
+  box-shadow:
+    0 22px 46px -26px rgba(51, 30, 19, .18),
+    inset 0 1px 0 rgba(255, 255, 255, .82);
+  pointer-events: none;
+  transition: background .35s ease, border-color .35s ease, box-shadow .35s ease, color .35s ease;
+}
+.aside-kicker {
+  margin: 0 0 .55rem;
+  font: italic 500 .94rem/1.2 var(--serif);
+  color: var(--cocoa);
+  transition: color .32s ease;
+}
+.aside-quote {
+  margin: 0;
+  font: italic 400 1.06rem/1.45 var(--serif);
+  color: var(--espresso);
+  transition: color .32s ease;
+}
+.aside-foot {
+  margin: .8rem 0 0;
+  padding-top: .65rem;
+  border-top: 1px solid var(--hairline);
+  font-size: .74rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--cocoa);
+  opacity: .84;
+  transition: color .32s ease, border-color .32s ease;
+}
+.aside-list {
+  list-style: none;
+  margin: 0; padding: 0;
+  display: grid; gap: .78rem;
+}
+.aside-list li {
+  display: grid; gap: .12rem;
+  padding-top: .72rem;
+  border-top: 1px solid var(--hairline);
+  transition: border-color .32s ease;
+}
+.aside-list li:first-child { padding-top: 0; border-top: 0; }
+.aside-list strong {
+  font: 600 .96rem/1.2 var(--serif);
+  color: var(--espresso);
+  transition: color .32s ease;
+}
+.aside-list span {
+  font-size: .84rem;
+  line-height: 1.44;
+  color: var(--cocoa);
+  transition: color .32s ease;
+}
+
+/* ==========================================================================
+   Estructura base y atmósfera cálida de marca en el ciclorama de estudio
+   ========================================================================== */
+.story {
+  display: grid;
+  grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr);
+  grid-template-rows: auto auto;
+  background:
+    radial-gradient(60% 35% at 80% 10%, rgba(212, 92, 102, .08), transparent 65%),
+    linear-gradient(180deg, #fcf6ea 0%, #f8edd9 55%, #f3e4c9 100%);
+}
+.stage-col { grid-column: 1; grid-row: 1 / span 2; }
+.track     { grid-column: 2; grid-row: 1; }
+.contact   { grid-column: 2; grid-row: 2; position: relative; z-index: 3; }
+
+.stage {
+  position: sticky; top: 0;
+  height: 100svh;
+  padding-top: var(--header-h);
+  display: grid; place-items: center;
+  overflow: clip;
+  isolation: isolate;
+}
+
+/* Fondo editorial vivo: auras cálidas fresa-crema, mesa de estudio, firma tipográfica y sello de marca */
+.studio-backdrop {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background:
+    radial-gradient(52% 48% at 50% 42%, rgba(255, 253, 248, .92), rgba(255, 253, 248, 0) 70%),
+    linear-gradient(180deg, #fcf6ea 0%, #f8eedb 68%, #f1e1c4 100%);
+}
+.studio-aura {
+  position: absolute; border-radius: 50%; filter: blur(64px); will-change: transform, opacity;
+}
+.studio-aura-a {
+  width: clamp(320px, 46vw, 680px); height: clamp(320px, 46vw, 680px);
+  top: 6%; right: 6%;
+  background: radial-gradient(circle, rgba(208, 72, 92, .14) 0%, rgba(232, 152, 134, .09) 48%, transparent 72%);
+}
+.studio-aura-b {
+  width: clamp(300px, 44vw, 640px); height: clamp(260px, 38vw, 520px);
+  bottom: 4%; left: 4%;
+  background: radial-gradient(circle, rgba(196, 138, 80, .18) 0%, rgba(226, 186, 132, .10) 52%, transparent 74%);
+}
+/* Superficie de mesa cálida en el horizonte inferior del estudio (da suelo físico al vaso) */
+.studio-horizon {
+  position: absolute; inset: auto -10% 0 -10%;
+  height: 22%;
+  border-radius: 50% 50% 0 0 / 38% 38% 0 0;
+  background: linear-gradient(180deg, rgba(235, 212, 178, .58) 0%, rgba(224, 196, 156, .42) 100%);
+  border-top: 1px solid rgba(112, 74, 46, .11);
+}
+/* Marca tipográfica monumental en el fondo (se actualiza con el nombre del negocio en business.config.js) */
+.brand-marquee {
+  position: absolute; left: 50%; top: 50%;
+  translate: -50% -50%;
+  display: grid; justify-items: center; gap: .35rem;
+  white-space: nowrap; user-select: none;
+  opacity: .95;
+}
+.brand-word {
+  font: italic 600 clamp(4.2rem, 11.5vw, 11.5rem)/.92 var(--serif);
+  letter-spacing: -.03em;
+  color: rgba(132, 84, 54, .078);
+}
+.brand-word-sub {
+  font: 500 clamp(.72rem, 1.05vw, .92rem)/1 var(--sans);
+  letter-spacing: .34em;
+  text-transform: uppercase;
+  color: rgba(132, 84, 54, .22);
+}
+/* Folio editorial sutil en la esquina inferior izquierda (equilibra el sello inferior derecho) */
+.studio-folio {
+  position: absolute;
+  left: clamp(20px, 4vw, 56px);
+  bottom: clamp(22px, 4.2svh, 42px);
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  font: 500 .72rem/1 var(--sans);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: rgba(96, 56, 34, .46);
+  transition: color .35s ease;
+}
+.studio-folio .folio-rule {
+  width: 28px; height: 1px;
+  background: currentColor;
+  opacity: .55;
+}
+.is-dark-stage .studio-folio { color: rgba(232, 205, 162, .42); }
+/* Sello circular artesanal de la marca en la esquina del estudio */
+.studio-seal {
+  position: absolute; right: clamp(18px, 3.8vw, 52px); bottom: clamp(18px, 4svh, 40px);
+  width: clamp(82px, 8.2vw, 112px); height: clamp(82px, 8.2vw, 112px);
+  color: rgba(96, 56, 34, .34);
+  display: grid; place-items: center;
+}
+.studio-seal svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.seal-initials {
+  font: italic 700 clamp(.95rem, 1.4vw, 1.25rem)/1 var(--serif);
+  color: rgba(96, 56, 34, .42);
+}
+
+/* ---------- Foco volumétrico real + partículas 3D en Three.js (Acto 4) ---------- */
+.studio-spotlight {
+  position: absolute; inset: 0; z-index: 2;
+  opacity: var(--dark, 0);
+  pointer-events: none;
+  will-change: opacity;
+}
+.spot-canvas-back {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; display: block;
+}
+.cream-fluid-canvas {
+  position: absolute; inset: 0; z-index: 2;
+  width: 100%; height: 100%; display: block;
+  pointer-events: none;
+}
+.spot-canvas-front {
+  position: absolute; inset: 0; z-index: 4;
+  width: 100%; height: 100%; display: block;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: var(--dark, 0);
+  will-change: opacity;
+}
+
+/* Contraste luminoso y nítido de todo el Acto 4 sobre el fondo negro del foco */
+.is-dark-stage .step[data-step="3"] .chapter-note { color: #f6dfb8; }
+.is-dark-stage .step[data-step="3"] .title        { color: #fffaf2; text-shadow: 0 2px 18px rgba(0, 0, 0, .55); }
+.is-dark-stage .step[data-step="3"] .body         { color: rgba(255, 248, 236, .92); }
+.is-dark-stage .step[data-step="3"] .step-pills li {
+  background: rgba(255, 246, 230, .14);
+  border-color: rgba(246, 223, 184, .54);
+  color: #fffaf2;
+}
+.is-dark-stage .aside-note[data-aside="3"] {
+  background: linear-gradient(155deg, rgba(38, 28, 20, .86) 0%, rgba(18, 13, 9, .82) 100%);
+  border-color: rgba(246, 223, 184, .38);
+  box-shadow: 0 24px 52px -22px rgba(0, 0, 0, .72), inset 0 1px 0 rgba(255, 244, 224, .16);
+}
+.is-dark-stage .aside-note[data-aside="3"] .aside-kicker { color: #f6dfb8; }
+.is-dark-stage .aside-note[data-aside="3"] .aside-list li { border-top-color: rgba(246, 223, 184, .24); }
+.is-dark-stage .aside-note[data-aside="3"] .aside-list strong { color: #fffaf2; }
+.is-dark-stage .aside-note[data-aside="3"] .aside-list span { color: rgba(252, 244, 230, .88); }
+.step[data-step="3"] .chapter-note,
+.step[data-step="3"] .title,
+.step[data-step="3"] .body { transition: color .28s ease; }
+
+.scene {
+  grid-area: 1 / 1;
+  margin: 0; position: relative; z-index: 1;
+  height: min(80svh, 800px);
+  aspect-ratio: 600 / 840;
+  max-width: 96%;
+}
+.scene-front { z-index: 3; pointer-events: none; }
+.scene > svg, .scene > .scene-fallback {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+}
+.scene > svg { overflow: visible; }
+.scene.is-live > .scene-fallback { display: none; }
+
+.track { padding: calc(var(--header-h) + 3.2rem) clamp(22px, 5vw, 84px) 2.5rem clamp(12px, 3vw, 48px); }
+.steps { display: grid; gap: clamp(2.8rem, 7vw, 5rem); }
+.step { max-width: 32rem; }
+
+.contact {
+  min-height: 100svh;
+  padding: calc(var(--header-h) + 2.2rem) clamp(22px, 5vw, 84px) 3.5rem clamp(12px, 3vw, 48px);
+  display: grid; align-content: center;
+}
+.contact:focus { outline: none; }
+
+/* Tarjeta editorial cálida de cierre: aparece limpia a la derecha tras acomodarse el vaso a la izquierda */
+.contact-card {
+  position: relative;
+  width: 100%; max-width: 34.5rem;
+  padding: clamp(1.75rem, 3.6vw, 2.75rem);
+  border-radius: 26px;
+  background:
+    linear-gradient(160deg, rgba(255, 253, 248, .94) 0%, rgba(251, 244, 231, .88) 100%);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  border: 1px solid rgba(94, 58, 36, .14);
+  box-shadow:
+    0 30px 68px -24px rgba(51, 30, 19, .20),
+    0 6px 18px -6px rgba(51, 30, 19, .08),
+    inset 0 1px 0 rgba(255, 255, 255, .92);
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+.contact-card::before {
+  content: "";
+  position: absolute; inset: 0 0 auto 0; height: 4px;
+  background: linear-gradient(90deg, var(--berry) 0%, #df495a 55%, rgba(223, 73, 90, 0) 100%);
+}
+.contact-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  margin-bottom: .35rem;
+}
+.contact-card-head .chapter-note { margin: 0; }
+.contact-badge {
+  width: 36px; height: 36px; flex: none;
+  border-radius: 50%;
+  border: 1px solid rgba(51, 30, 19, .24);
+  background: rgba(255, 252, 246, .92);
+  color: var(--espresso);
+  display: grid; place-items: center;
+  font: italic 700 .8rem/1 var(--serif);
+  letter-spacing: .04em;
+}
+.contact-card .display-md { margin-bottom: .55rem; }
+.contact-lead {
+  margin: 0 0 1.55rem;
+  color: var(--cocoa);
+  font-size: 1rem; line-height: 1.52;
+  max-width: 28rem;
+}
+
+/* ==========================================================================
+   Modo cinematográfico activo en escritorio (escenario sticky a ancho completo)
+   ========================================================================== */
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .motion-ok .stage-col {
+    grid-column: 1 / -1;
+    grid-row: 1 / span 2;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .motion-ok .track {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    height: var(--track-h);
+    padding: 0;
+    position: relative;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .motion-ok .copy {
+    position: sticky; top: 0; height: 100svh;
+    padding: var(--header-h) clamp(32px, 6vw, 96px) 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(24px, 5vw, 72px);
+    overflow: clip;
+  }
+  .motion-ok .steps { display: contents; }
+  .motion-ok .step {
+    grid-row: 1;
+    max-width: 31rem;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .motion-ok .step > * { will-change: transform, opacity; }
+  .motion-ok .step[data-side="left"]  { grid-column: 1; justify-self: start; }
+  .motion-ok .step[data-side="right"] { grid-column: 2; justify-self: start; }
+  /* Paso 1: vaso en esquina inferior izquierda -> bloque y tira horizontal de 3 fotos centrados a la derecha */
+  .motion-ok .step[data-step="1"] { align-self: center; margin-top: 0; max-width: 34rem; }
+  /* Paso 2: vaso inclinado cruzando -> bloque editorial abajo-izquierda sin cruzar el chorro ni el folio */
+  .motion-ok .step[data-step="2"] { align-self: end; margin-bottom: clamp(82px, 11svh, 130px); max-width: 24.5rem; }
+  /* Paso 3: vaso centrado bajo el foco -> bloque compacto a la derecha equilibrado con nota izquierda */
+  .motion-ok .step[data-step="3"] { justify-self: end; align-self: center; max-width: clamp(16.5rem, 23.5vw, 22rem); }
+  .motion-ok .step[data-step="3"] .title { font-size: clamp(1.85rem, 3.1vw, 2.75rem); }
+  .motion-ok .step.is-active { pointer-events: auto; }
+}
+
+@media (min-width: 1140px) and (prefers-reduced-motion: no-preference) {
+  .motion-ok .aside-note {
+    display: block;
+    grid-row: 1;
+    will-change: transform, opacity;
+  }
+  .motion-ok .aside-note > * { will-change: transform, opacity; }
+  .motion-ok .aside-note[data-aside="2"] {
+    grid-column: 2;
+    justify-self: end;
+    align-self: start;
+    margin-top: clamp(72px, 12svh, 128px);
+    max-width: clamp(15rem, 19.5vw, 18rem);
+  }
+  .motion-ok .aside-note[data-aside="3"] {
+    grid-column: 1;
+    justify-self: start;
+    align-self: center;
+    max-width: clamp(15.5rem, 20.5vw, 19.5rem);
+  }
+}
+
+/* ---------- Contacto y puntos de venta ---------- */
+.wa-row { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.2rem; margin-bottom: 1.75rem; }
+.ledger-empty {
+  margin: 0;
+  padding: 1.15rem 1.25rem;
+  border-left: 3px solid var(--berry);
+  background: rgba(255, 250, 240, .72);
+  border-radius: 0 12px 12px 0;
+  font: italic 500 1.2rem/1.4 var(--serif);
+  color: var(--espresso);
+}
+.points {
+  list-style: none; margin: 0 0 1.75rem; padding: 0;
+  border-top: 1px solid var(--hairline-strong);
+}
+.point {
+  padding: 1.15rem 0;
+  border-bottom: 1px solid var(--hairline);
+  display: grid; gap: .42rem;
+}
+.point-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem;
+}
+.point h3 { margin: 0; font: 600 1.32rem/1.2 var(--serif); color: var(--espresso); }
+.point .where { margin: 0; color: var(--cocoa); font-size: .98rem; }
+.point dl {
+  margin: .2rem 0 0;
+  display: grid; grid-template-columns: auto 1fr; gap: .2rem 1rem;
+  font-size: .96rem;
+}
+.point dt { color: var(--cocoa); font-weight: 500; }
+.point dd { margin: 0; font-weight: 600; color: var(--espresso); }
+.point .nota { margin: .15rem 0 0; font-size: .92rem; color: var(--cocoa); font-style: italic; }
+.point .route {
+  justify-self: start; margin-top: .2rem;
+  font-weight: 600; font-size: .95rem;
+  text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px;
+  padding: .25rem 0;
+}
+.point .route:hover { color: var(--berry); }
+
+.extra { margin: 0 0 1.5rem; display: grid; gap: .35rem; }
+.extra h3 { margin: 0; font: italic 500 1.05rem/1.2 var(--serif); color: var(--cocoa); }
+.prices { list-style: none; margin: .2rem 0 0; padding: 0; max-width: 24rem; }
+.prices li {
+  display: flex; justify-content: space-between; gap: 1rem;
+  padding: .42rem 0; border-bottom: 1px solid var(--hairline);
+}
+.prices strong { font-weight: 600; }
+
+.site-footer {
+  border-top: 1px solid var(--hairline);
+  padding: 1.35rem clamp(16px, 4.2vw, 52px) 2rem;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 2rem;
+  color: var(--cocoa); font-size: .88rem;
+  background: var(--ivory-deep);
+}
+.site-footer p { margin: 0; }
+
+/* ==========================================================================
+   Celular y tableta vertical: vaso animado arriba, texto debajo, recorrido ágil
+   ========================================================================== */
+@media (max-width: 899px) {
+  :root { --track-h: 390svh; }
+  .story {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+  }
+  .stage-col { grid-column: 1; grid-row: 1; }
+  .track     { grid-column: 1; grid-row: 2; padding: 1.6rem 20px 1rem; }
+  .contact   { grid-column: 1; grid-row: 3; min-height: 0; padding: 1.8rem 20px 3rem; align-content: start; }
+
+  .stage {
+    position: static; height: auto;
+    padding: calc(var(--header-h) + .6rem) 0 0;
+  }
+  .scene { height: min(58svh, 500px); }
+  .studio-seal, .studio-folio { display: none; }
+  .brand-word { font-size: clamp(3rem, 15vw, 5.2rem); }
+  .brand-word-sub { display: none; }
+  .craft-cards { margin-top: .7rem; gap: .45rem; }
+  .craft-card { padding: .35rem .35rem .4rem; border-radius: 11px; gap: .32rem; }
+  .craft-card-title { font-size: .74rem; line-height: 1.1; }
+  .craft-card-media { aspect-ratio: 16 / 10; border-radius: 7px; }
+  .step-pills { margin-top: .65rem; gap: .38rem; }
+  .step-pills li { padding: .24rem .62rem; font-size: .75rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .motion-ok .story { grid-template-rows: auto var(--stage-h) auto; }
+    .motion-ok .stage-col { grid-row: 1 / span 2; }
+    .motion-ok .track { grid-row: 1; height: var(--track-h); padding: 0; position: relative; z-index: 1; }
+    .motion-ok .stage {
+      position: sticky; top: var(--header-h); height: var(--stage-h);
+      padding: 4px 0 0; z-index: 2;
+      background: var(--ivory);
+    }
+    .motion-ok .scene { height: calc(var(--stage-h) - 6px); }
+    .motion-ok .copy {
+      position: sticky;
+      top: calc(var(--header-h) + var(--stage-h));
+      height: calc(100svh - var(--header-h) - var(--stage-h));
+      padding: .65rem 20px 0;
+      display: grid; align-content: start;
+      overflow: clip;
+      isolation: isolate;
+    }
+    .motion-ok .copy::before {
+      content: "";
+      position: absolute; inset: 0; z-index: -1;
+      background: #040302;
+      opacity: var(--dark, 0);
+      pointer-events: none;
+      will-change: opacity;
+    }
+    .contact-card { padding: 1.45rem 1.35rem 1.55rem; border-radius: 20px; }
+    .motion-ok .steps { display: grid; grid-template-areas: "stack"; gap: 0; }
+    .motion-ok .step {
+      grid-area: stack; align-self: start;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+    .motion-ok .step > * { will-change: transform, opacity; }
+    .motion-ok .step.is-active { pointer-events: auto; }
+    .motion-ok .scroll-cue { display: none; }
+    .motion-ok .contact { padding-top: 1.35rem; position: relative; z-index: 1; }
+  }
+
+  .display { font-size: clamp(2.15rem, 10.2vw, 3.1rem); }
+  .display-md { font-size: clamp(1.95rem, 8.5vw, 2.7rem); }
+  .title { font-size: clamp(1.7rem, 7.4vw, 2.3rem); }
+  .lead { margin-top: .5rem; font-size: 1.08rem; }
+  .body { margin-top: .5rem; font-size: .97rem; line-height: 1.5; }
+  .chapter-note { margin-bottom: .35rem; font-size: .95rem; }
+  .actions { margin-top: .9rem; gap: .55rem; }
+  .actions .btn { flex: 1 1 9.5rem; min-height: 44px; padding: .5rem .95rem; font-size: .92rem; }
+  .nav-link { display: none; }
+}
+
+@media (max-width: 899px) and (max-height: 700px) {
+  :root { --stage-h: clamp(240px, 46svh, 390px); }
+  .lead { font-size: 1.02rem; }
+  .actions { margin-top: .72rem; }
+}

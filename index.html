@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fresas con crema · Fresas, crema y ganas de otra cucharada</title>
+  <meta name="description" content="Fresas con crema y galleta Oreo servidas en vaso. Mira cómo se prepara el postre capa por capa al bajar por la página y encuentra dónde comprar hoy.">
+  <meta name="theme-color" content="#f9f2e4">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="assets/vaso-frente.webp" type="image/webp">
+  <link rel="preload" as="image" href="assets/vaso-atras.webp" type="image/webp">
+  <link rel="preload" as="image" href="assets/vaso-terminado.webp" type="image/webp">
+  <link rel="stylesheet" href="css/styles.css?v=20261209c">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+  <a class="skip-link" href="#contacto">Saltar al contacto y puntos de venta</a>
+
+  <header class="site-header">
+    <a class="brand" href="#top">
+      <span class="brand-mark" aria-hidden="true" data-business-initials>FC</span>
+      <span class="brand-name" data-business-name>Fresas con crema</span>
+    </a>
+    <nav class="site-nav" aria-label="Navegación principal">
+      <a class="nav-link" href="#preparacion" data-story-link="prep">Ver cómo se prepara</a>
+      <a class="nav-link" href="#contacto" data-story-link="contact">Dónde comprar</a>
+      <a class="btn btn-small" data-wa hidden>Pedir</a>
+    </nav>
+  </header>
+
+  <main id="top" class="story">
+
+    <!-- Escenario continuo de estudio: atmósfera de marca, mesa cálida y el vaso en movimiento -->
+    <div class="stage-col">
+      <div class="stage" id="stage">
+        <div class="studio-backdrop" aria-hidden="true">
+          <div class="studio-aura studio-aura-a"></div>
+          <div class="studio-aura studio-aura-b"></div>
+          <div class="studio-horizon"></div>
+          <div class="brand-marquee" id="brandMarquee">
+            <span class="brand-word" data-business-name>Fresas con crema</span>
+            <span class="brand-word brand-word-sub">Emprendimiento artesanal · Receta propia · Hecho cada día</span>
+          </div>
+          <div class="studio-folio">
+            <span class="folio-rule" aria-hidden="true"></span>
+            <span>Emprendimiento artesanal · Hecho al día</span>
+          </div>
+          <div class="studio-seal">
+            <svg viewBox="0 0 120 120" focusable="false">
+              <defs><path id="sealPath" d="M60,60 m-42,0 a42,42 0 1,1 84,0 a42,42 0 1,1 -84,0"/></defs>
+              <circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" stroke-width="0.9" stroke-dasharray="2 3.5"/>
+              <text font-size="8.2" letter-spacing="2.6" fill="currentColor">
+                <textPath href="#sealPath" startOffset="0%">RECETA ARTESANAL · HECHO AL MOMENTO · </textPath>
+              </text>
+            </svg>
+            <span class="seal-initials" data-business-initials>FC</span>
+          </div>
+          <!-- Foco volumétrico real + partículas 3D (Three.js GLSL) en el Acto 4 -->
+          <div class="studio-spotlight" id="studioSpotlight" aria-hidden="true">
+            <canvas id="spotCanvasBack" class="spot-canvas-back"></canvas>
+          </div>
+        </div>
+
+        <figure class="scene" id="scene">
+          <!-- Respaldo estático automático si falla JavaScript o la animación -->
+          <img class="scene-fallback" src="assets/vaso-terminado.webp" width="900" height="1260"
+               alt="Vaso de fresas con crema y galleta Oreo servido: capas de fresas frescas, crema marfil espesa hasta el borde, trozos de Oreo y media fresa encima.">
+          <figcaption class="sr-only">El vaso comienza vacío y se llena al bajar por la página: fresas cortadas que caen al vaso inclinado, crema marfil espesa simulada en 3D con olas y física real de líquidos, un foco de estudio con partículas luminosas sobre fondo negro desde donde caen los trozos de Oreo, migas y media fresa, y el vaso servido junto al contacto.</figcaption>
+        </figure>
+        <canvas id="creamFluidCanvas" class="cream-fluid-canvas" aria-hidden="true"></canvas>
+        <div class="scene scene-front" id="sceneFront" aria-hidden="true"></div>
+        <canvas id="spotCanvasFront" class="spot-canvas-front" aria-hidden="true"></canvas>
+      </div>
+    </div>
+
+    <!-- Relato editorial sincronizado con los 5 actos de preparación -->
+    <div class="track" id="preparacion">
+      <div class="copy">
+        <div class="steps">
+
+          <section class="step step-hero" data-step="0" data-side="left" aria-labelledby="t-hero">
+            <p class="chapter-note">Emprendimiento artesanal</p>
+            <h1 id="t-hero" class="display">Fresas con crema</h1>
+            <p class="lead">Fresas, crema y ganas de otra cucharada</p>
+            <div class="actions">
+              <a class="btn btn-primary" href="#contacto" data-story-link="contact">Dónde comprar</a>
+              <a class="btn btn-ghost" href="#preparacion" data-story-link="prep">Ver cómo se prepara</a>
+            </div>
+            <p class="scroll-cue" aria-hidden="true">Desliza para conocer nuestra historia</p>
+          </section>
+
+          <section class="step" data-step="1" data-side="right" aria-labelledby="t-1">
+            <p class="chapter-note">01 · Emprendimiento local</p>
+            <h2 id="t-1" class="title">Hecho a mano, cada día</h2>
+            <p class="body">Nacimos como un emprendimiento independiente dedicado a los postres bien hechos: fruta seleccionada cada mañana, porciones generosas y receta propia sin atajos.</p>
+            <div class="craft-cards" aria-label="Pilares de nuestra preparación">
+              <figure class="craft-card">
+                <figcaption class="craft-card-title">100 % artesanal</figcaption>
+                <div class="craft-card-media">
+                  <img src="assets/card-artesanal.webp" width="480" height="360" alt="Manos sosteniendo fresas frescas recién seleccionadas" loading="eager">
+                </div>
+              </figure>
+              <figure class="craft-card">
+                <figcaption class="craft-card-title">Lotes pequeños</figcaption>
+                <div class="craft-card-media">
+                  <img src="assets/card-lotes.webp" width="480" height="360" alt="Crema fresca recién batida en un tazón artesanal" loading="eager">
+                </div>
+              </figure>
+              <figure class="craft-card">
+                <figcaption class="craft-card-title">Receta de casa</figcaption>
+                <div class="craft-card-media">
+                  <img src="assets/card-receta.webp" width="480" height="360" alt="Postres caseros servidos en tazones con fresas frescas" loading="eager">
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <section class="step" data-step="2" data-side="left" aria-labelledby="t-2">
+            <p class="chapter-note">02 · Nuestro sello</p>
+            <h2 id="t-2" class="title">Crema de la casa</h2>
+            <p class="body">Elaboramos nuestra crema marfil en pequeños lotes artesanales para lograr esa textura espesa, suave y equilibrada que nos distingue en cada cucharada.</p>
+          </section>
+
+          <section class="step" data-step="3" data-side="right" aria-labelledby="t-3">
+            <p class="chapter-note">03 · Cerca de ti</p>
+            <h2 id="t-3" class="title">En tu plaza y en la ciudad</h2>
+            <p class="body">Llevamos nuestro emprendimiento a los puntos más vivos —como la Plaza de Nariño, parques y ferias locales—, siempre frescos y al momento.</p>
+            <ul class="step-pills" aria-label="Espacios de encuentro">
+              <li>Plaza de Nariño</li>
+              <li>Parques y ferias</li>
+              <li>Pedidos por WhatsApp</li>
+            </ul>
+          </section>
+
+        </div>
+
+        <!-- Notas editoriales complementarias en escritorio amplio (acompañan sin cruzar el vaso) -->
+        <aside class="aside-note" data-aside="2" data-side="right" aria-label="Nota del emprendimiento">
+          <p class="aside-kicker">Oficio artesanal</p>
+          <p class="aside-quote">«Cada pedido se arma al instante para cuidar el frío de la crema y lo crocante de la galleta.»</p>
+          <p class="aside-foot">Emprendimiento independiente · Frescura diaria</p>
+        </aside>
+
+        <aside class="aside-note" data-aside="3" data-side="left" aria-label="Nuestra presencia local">
+          <p class="aside-kicker">Nuestro emprendimiento</p>
+          <ul class="aside-list">
+            <li>
+              <strong>Receta artesanal</strong>
+              <span>Hecho con dedicación en pequeños lotes todos los días.</span>
+            </li>
+            <li>
+              <strong>Presencia en la ciudad</strong>
+              <span>Acompañamos jornadas en la Plaza de Nariño, parques y ferias.</span>
+            </li>
+            <li>
+              <strong>Atención directa</strong>
+              <span>Confirma nuestra ubicación de hoy y aparta tu vaso por WhatsApp.</span>
+            </li>
+          </ul>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Cierre: primero el vaso terminado se desliza a la izquierda (PC) y luego aparece la tarjeta editorial de contacto -->
+    <section class="contact" id="contacto" aria-labelledby="contact-title" tabindex="-1">
+      <div class="contact-card">
+        <div class="contact-card-head">
+          <p class="chapter-note">¿Dónde nos encuentras?</p>
+          <span class="contact-badge" aria-hidden="true" data-business-initials>FC</span>
+        </div>
+        <h2 id="contact-title" class="display display-md">Dónde encontrarnos</h2>
+        <p class="contact-lead">Llevamos nuestras fresas con crema artesanales a puntos de encuentro como la Plaza de Nariño y jornadas locales. Escríbenos o revisa dónde estamos hoy.</p>
+        <div id="contact-body">
+          <noscript>
+            <p class="ledger-empty">Activa JavaScript para consultar los puntos de venta, horarios y enlace directo a WhatsApp.</p>
+          </noscript>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <p>© <span id="year">2026</span> <span data-business-name>Fresas con crema</span></p>
+    <p class="credits">Recursos fotográficos bajo licencia CC0 1.0 y capas originales documentados en <code>ASSET-SOURCES.md</code>.</p>
+  </footer>
+
+  <!-- Configuración editable del negocio (único archivo que necesitas modificar) -->
+  <script src="business.config.js"></script>
+  <script src="js/contact.js?v=20261209c"></script>
+  <!-- GSAP 3 + ScrollTrigger + MotionPathPlugin + Three.js locales (sin descargas externas) -->
+  <script src="js/vendor/gsap.min.js"></script>
+  <script src="js/vendor/ScrollTrigger.min.js"></script>
+  <script src="js/vendor/MotionPathPlugin.min.js"></script>
+  <script src="js/vendor/three.min.js"></script>
+  <script src="js/spotlight.js?v=20261209c"></script>
+  <script src="js/cream-fluid.js?v=20261209c"></script>
+  <script src="js/scene.js?v=20261209c"></script>
+  <script src="js/story.js?v=20261209c"></script>
+</body>
+</html>
